@@ -5,7 +5,7 @@ import {
   type PostureMode,
   type SizeCode,
 } from '@atelier/core';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, DraftingCompass, ShieldCheck } from 'lucide-react';
 import type { FitSimulateResponse } from '../../lib/api';
 import { BrandMatrixTable } from './BrandMatrixTable';
 
@@ -18,6 +18,7 @@ interface Props {
   onSelectSize: (sz: SizeCode) => void;
   onSelectLength: (lv: LengthVariant) => void;
   onSelectPosture: (pm: PostureMode) => void;
+  onOpenPatternCad: () => void;
 }
 
 /**
@@ -33,6 +34,7 @@ export function FitPhysicsPanel({
   onSelectSize,
   onSelectLength,
   onSelectPosture,
+  onOpenPatternCad,
 }: Props) {
   const sim = simResult?.simulation;
   const sust = simResult?.sustainability;
@@ -52,11 +54,22 @@ export function FitPhysicsPanel({
             {garment.fabric.composition}
           </div>
         </div>
-        {loading && (
-          <span className="kicker" style={{ color: 'var(--strain-snug)' }}>
-            SOLVING
-          </span>
-        )}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="editorial-text-action"
+            onClick={onOpenPatternCad}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          >
+            <DraftingCompass size={12} />
+            2D Pattern CAD
+          </button>
+          {loading && (
+            <span className="kicker" style={{ color: 'var(--strain-snug)' }}>
+              SOLVING
+            </span>
+          )}
+        </div>
       </div>
 
       {sim && sust && (

@@ -18,6 +18,9 @@ const Parametric3DViewport = lazy(() => import('./Parametric3DViewport'));
 const TechPackImporterModal = lazy(() =>
   import('./TechPackImporterModal').then((m) => ({ default: m.TechPackImporterModal })),
 );
+const PatternBlueprintModal = lazy(() =>
+  import('./fitting/PatternBlueprintModal').then((m) => ({ default: m.PatternBlueprintModal })),
+);
 
 interface Props {
   catalog: GarmentSpec[];
@@ -47,6 +50,10 @@ export function FittingRoomStudio({
   onOpenByokModal,
 }: Props) {
   const [showImporter, setShowImporter] = useState(false);
+  const [showPatternModal, setShowPatternModal] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('modal') === 'pattern';
+  });
   const [showHeatmap2D, setShowHeatmap2D] = useState(true);
   const [showDrape2D, setShowDrape2D] = useState(true);
   const [showCalipers2D, setShowCalipers2D] = useState(true);
@@ -281,6 +288,7 @@ export function FittingRoomStudio({
         onSelectSize={studio.setSelectedSize}
         onSelectLength={studio.setLengthVariant}
         onSelectPosture={studio.setPostureMode}
+        onOpenPatternCad={() => setShowPatternModal(true)}
       />
 
       {showImporter && (
@@ -291,6 +299,19 @@ export function FittingRoomStudio({
               onGarmentImported(g);
               setShowImporter(false);
             }}
+          />
+        </Suspense>
+      )}
+
+      {showPatternModal && (
+        <Suspense fallback={null}>
+          <PatternBlueprintModal
+            garment={selectedGarment}
+            profile={{ ...activeProfile, postureMode: studio.postureMode }}
+            size={studio.selectedSize ?? sim?.recommendedSize ?? 'M'}
+            lengthVariant={studio.lengthVariant}
+            postureMode={studio.postureMode}
+            onClose={() => setShowPatternModal(false)}
           />
         </Suspense>
       )}
