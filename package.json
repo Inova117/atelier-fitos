@@ -17,7 +17,8 @@
     "lint": "biome lint packages server web sdk scripts",
     "test": "vitest run",
     "test:smoke": "node scripts/smoke-e2e.mjs",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "validate:fit": "tsx scripts/anthropometric-validation.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.8",

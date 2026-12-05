@@ -1,6 +1,7 @@
 node_modules/
 dist/
-data/
+data/*
+!data/fit-validation-1000.json
 .env
 *.db
 *.db-shm
