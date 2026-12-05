@@ -6,4 +6,7 @@ export * from './sustainability.js';
 export * from './catalog.js';
 export * from './techpack-parser.js';
 export * from './advisor-engine.js';
+export * from './cloth-xpbd.js';
+export * from './pattern-blocks.js';
+export * from './pattern-export.js';
 

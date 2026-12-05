@@ -179,9 +179,11 @@ export interface StockmanMetrics {
   formTopY: number;
   torsoH: number;
   shoulderHalfM: number;
+  asymmetryShiftX: number;
   chestAxes: { rx: number; rz: number };
   waistAxes: { rx: number; rz: number };
   hipAxes: { rx: number; rz: number };
+  sampleFormAxes: (t: number) => { rx: number; rz: number };
   brassMat: THREE.MeshStandardMaterial;
   castIronMat: THREE.MeshStandardMaterial;
 }
@@ -374,9 +376,11 @@ export function buildStockmanDressForm(
       formTopY,
       torsoH,
       shoulderHalfM,
+      asymmetryShiftX: (profile.asymmetryOffsetCm / 100) * 0.42,
       chestAxes,
       waistAxes,
       hipAxes,
+      sampleFormAxes: formSampler,
       brassMat,
       castIronMat,
     },
