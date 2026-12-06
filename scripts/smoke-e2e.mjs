@@ -66,6 +66,12 @@ async function main() {
     const ready = await readyRes.json();
     assert.equal(ready.ready, true);
 
+    const openApiRes = await fetch(`${baseUrl}/api/openapi.json`);
+    assert.equal(openApiRes.status, 200);
+    const openApi = await openApiRes.json();
+    assert.equal(openApi.openapi, '3.1.0');
+    assert.ok(openApi.paths['/api/fit/simulate']);
+
     // 2. Main Editorial Web App HTML
     const homeRes = await fetch(`${baseUrl}/`);
     assert.equal(homeRes.status, 200);
@@ -126,7 +132,7 @@ async function main() {
     assert.equal(exitResult.code, 0, `Expected graceful exit 0, got ${JSON.stringify(exitResult)} stderr=${stderrBuf}`);
 
     process.stdout.write(
-      `${JSON.stringify({ smoke: 'passed', port, checks: 6, gracefulShutdown: 'ok' })}\n`,
+      `${JSON.stringify({ smoke: 'passed', port, checks: 7, gracefulShutdown: 'ok' })}\n`,
     );
   } finally {
     if (!child.killed) child.kill('SIGKILL');

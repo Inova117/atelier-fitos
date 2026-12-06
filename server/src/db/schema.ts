@@ -35,11 +35,19 @@ export interface MerchantEventRecord {
 }
 
 export function initializeSchema(db: DatabaseSync, isMemory: boolean): void {
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   if (!isMemory) {
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   }
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      version TEXT UNIQUE NOT NULL,
+      description TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS anthropometric_profiles (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -115,8 +123,21 @@ export function initializeSchema(db: DatabaseSync, isMemory: boolean): void {
     CREATE INDEX IF NOT EXISTS idx_wardrobe_category ON wardrobe_items(category);
     CREATE INDEX IF NOT EXISTS idx_tryon_created ON tryon_sessions(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_tryon_profile_sku ON tryon_sessions(profile_id, sku);
+    CREATE INDEX IF NOT EXISTS idx_tryon_sessions_profile_created ON tryon_sessions(profile_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_merchant_events_created ON merchant_events(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_merchant_events_sku_type ON merchant_events(sku, event_type);
+    CREATE INDEX IF NOT EXISTS idx_merchant_events_merchant_created ON merchant_events(merchant_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_custom_garments_created ON custom_garments(created_at DESC);
   `);
+
+  const now = new Date().toISOString();
+  const insertMigration = db.prepare(
+    'INSERT OR IGNORE INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?)',
+  );
+  insertMigration.run('001_initial_atelier_schema', 'Core anthropometric, wardrobe, try-on, merchant, and custom garment tables', now);
+  insertMigration.run(
+    '002_v7_pragmas_and_composite_indexes',
+    'Enable foreign_keys + busy_timeout=5000 and add composite indexes on merchant_events and tryon_sessions',
+    now,
+  );
 }

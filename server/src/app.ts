@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { isClothsyConfigured } from './clothsy.js';
 import type { AtelierDatabase } from './db.js';
 import { createRateLimiter, securityAndRequestMiddleware } from './middleware.js';
+import { buildOpenApiSpec } from './openapi.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createMerchantRouter } from './routes/merchant.js';
 import { createProfilesRouter } from './routes/profiles.js';
@@ -80,7 +81,7 @@ export function createApp(database: AtelierDatabase, options?: CreateAppOptions)
     return c.json({
       status: 'ok',
       service: 'ATELIER // FITOS',
-      version: '5.0.0',
+      version: '7.0.0',
       sqlite: database.ping() ? 'connected' : 'degraded',
       clothsyLiveConfigured: isClothsyConfigured(byok),
       clothsyBaseUrl:
@@ -89,6 +90,11 @@ export function createApp(database: AtelierDatabase, options?: CreateAppOptions)
       customGarmentsCount: database.listCustomGarments().length,
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/openapi.json', (c) => {
+    c.header('Cache-Control', 'public, max-age=300');
+    return c.json(buildOpenApiSpec());
   });
 
   app.get('/api/ready', (c) => {
