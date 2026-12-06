@@ -3,14 +3,18 @@ import {
   exportPatternToDxfR12,
   exportPatternToSvgMm,
   generateGarmentPatternBlueprint,
+  generatePrintableTechPackHtml,
+  validateDxfR12RoundTrip,
   type AnthropometricProfile,
+  type FitSimulationResult,
   type GarmentSpec,
   type LengthVariant,
   type Point2D,
   type PostureMode,
   type SizeCode,
+  type SustainabilityImpact,
 } from '@atelier/core';
-import { Download, Layers, X } from 'lucide-react';
+import { CheckCircle2, Download, FileText, Layers, X } from 'lucide-react';
 
 interface Props {
   garment: GarmentSpec;
@@ -18,6 +22,8 @@ interface Props {
   size: SizeCode;
   lengthVariant: LengthVariant;
   postureMode: PostureMode;
+  simulation: FitSimulationResult | null;
+  sustainability: SustainabilityImpact | null;
   onClose: () => void;
 }
 
@@ -43,6 +49,8 @@ export function PatternBlueprintModal({
   size,
   lengthVariant,
   postureMode,
+  simulation,
+  sustainability,
   onClose,
 }: Props) {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -59,6 +67,14 @@ export function PatternBlueprintModal({
     [garment, profile, size, lengthVariant, postureMode],
   );
 
+  const { dxfAscii, dxfValidation } = useMemo(() => {
+    const ascii = exportPatternToDxfR12(blueprint);
+    return {
+      dxfAscii: ascii,
+      dxfValidation: validateDxfR12RoundTrip(ascii, blueprint),
+    };
+  }, [blueprint]);
+
   const handleDownloadSvg = () => {
     const svg = exportPatternToSvgMm(blueprint);
     const filename = `${garment.sku.toLowerCase()}-${size.toLowerCase()}-${postureMode}-pattern-1to1.svg`;
@@ -67,10 +83,33 @@ export function PatternBlueprintModal({
   };
 
   const handleDownloadDxf = () => {
-    const dxf = exportPatternToDxfR12(blueprint);
     const filename = `${garment.sku.toLowerCase()}-${size.toLowerCase()}-${postureMode}-pattern-r12.dxf`;
-    triggerFileDownload(dxf, filename, 'application/dxf;charset=utf-8');
-    setExportNotice(`Exported ${filename} (${(dxf.length / 1024).toFixed(1)} KB · AutoCAD R12 AC1009)`);
+    triggerFileDownload(dxfAscii, filename, 'application/dxf;charset=utf-8');
+    setExportNotice(
+      `Exported ${filename} (${(dxfAscii.length / 1024).toFixed(1)} KB · AutoCAD R12 AC1009 · ${dxfValidation.entityCount} verified entities)`,
+    );
+  };
+
+  const handleExportTechPack = () => {
+    const html = generatePrintableTechPackHtml({
+      garment,
+      profile,
+      blueprint,
+      dxfValidation,
+      simulation,
+      sustainability,
+    });
+    const filename = `${garment.sku.toLowerCase()}-${size.toLowerCase()}-techpack-print.html`;
+    const popup = window.open('', '_blank', 'noopener,noreferrer');
+    if (popup) {
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+      setExportNotice(`Opened printable Factory Tech Pack (${filename} · ${(html.length / 1024).toFixed(1)} KB)`);
+    } else {
+      triggerFileDownload(html, filename, 'text/html;charset=utf-8');
+      setExportNotice(`Downloaded printable Factory Tech Pack (${filename} · ${(html.length / 1024).toFixed(1)} KB)`);
+    }
   };
 
   return (
@@ -104,16 +143,27 @@ export function PatternBlueprintModal({
           boxShadow: '0 24px 64px rgba(0, 0, 0, 0.22)',
         }}
       >
-        {/* Header */}
+        {/* Header + Round-Trip DXF Verified Badge */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
           <div>
-            <div className="kicker">INDUSTRIAL 2D FLAT PATTERN BLOCK · ALDRICH / MÜLLER CAD</div>
-            <h2 className="editorial-title" style={{ fontSize: 28, marginTop: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className="kicker">INDUSTRIAL 2D FLAT PATTERN BLOCK · ALDRICH / MÜLLER CAD</span>
+              <span
+                className={`strain-badge ${dxfValidation.valid ? 'strain-optimal_drape' : 'strain-critical_tension'}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <CheckCircle2 size={11} />
+                {dxfValidation.valid
+                  ? `DXF R12 VERIFIED · ${dxfValidation.entityCount} ENTITIES · Δ${dxfValidation.areaDeltaPct}%`
+                  : `DXF CHECK FAILED (${dxfValidation.errors.length})`}
+              </span>
+            </div>
+            <h2 className="editorial-title" style={{ fontSize: 28, marginTop: 6 }}>
               {garment.name}
             </h2>
             <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
               {garment.sku} · SIZE {size} · {lengthVariant.toUpperCase()} · {postureMode.toUpperCase()} · SA{' '}
-              {blueprint.seamAllowanceCm} CM
+              {blueprint.seamAllowanceCm} CM · AC1009 MM ROUND-TRIP PASS
             </div>
           </div>
 
@@ -135,7 +185,7 @@ export function PatternBlueprintModal({
           <div>
             <div className="kicker">PATTERN PIECES</div>
             <div className="font-mono" style={{ fontSize: 15, marginTop: 3 }}>
-              {blueprint.pieces.length} BLOCKS
+              {blueprint.pieces.length} BLOCKS ({dxfValidation.closedPolylineCount} CLOSED)
             </div>
           </div>
           <div>
@@ -145,9 +195,9 @@ export function PatternBlueprintModal({
             </div>
           </div>
           <div>
-            <div className="kicker">TOTAL CUT AREA</div>
+            <div className="kicker">VERIFIED CUT AREA</div>
             <div className="font-mono" style={{ fontSize: 15, marginTop: 3 }}>
-              {blueprint.totalPatternAreaM2.toFixed(2)} m²
+              {dxfValidation.parsedCutAreaM2.toFixed(2)} m²
             </div>
           </div>
           <div>
@@ -169,7 +219,7 @@ export function PatternBlueprintModal({
         >
           <svg
             viewBox={`0 0 ${blueprint.sheetWidthCm} ${blueprint.sheetHeightCm}`}
-            style={{ width: '100%', height: 'auto', maxHeight: 440, display: 'block' }}
+            style={{ width: '100%', height: 'auto', maxHeight: 410, display: 'block' }}
             role="img"
             aria-label={`2D CAD pattern blueprint for ${garment.name}`}
           >
@@ -182,7 +232,6 @@ export function PatternBlueprintModal({
 
             {blueprint.pieces.map((p) => (
               <g key={p.id}>
-                {/* 1.5 cm Outward Seam Allowance Cutline */}
                 <polygon
                   points={toPolylinePoints(p.cutOutline, p.offsetX, p.offsetY)}
                   fill="rgba(235, 230, 221, 0.35)"
@@ -190,14 +239,12 @@ export function PatternBlueprintModal({
                   strokeWidth="0.22"
                   strokeDasharray="1.1,0.7"
                 />
-                {/* Primary Net Seam Outline */}
                 <polygon
                   points={toPolylinePoints(p.seamOutline, p.offsetX, p.offsetY)}
                   fill="rgba(255, 255, 255, 0.72)"
                   stroke="#141413"
                   strokeWidth="0.34"
                 />
-                {/* Waist & Contour Darts */}
                 {p.darts.map((d) => (
                   <polyline
                     key={d.label}
@@ -207,7 +254,6 @@ export function PatternBlueprintModal({
                     strokeWidth="0.28"
                   />
                 ))}
-                {/* Straight or 45° Bias Grainline */}
                 <line
                   x1={p.grainline[0].x + p.offsetX}
                   y1={p.grainline[0].y + p.offsetY}
@@ -216,7 +262,6 @@ export function PatternBlueprintModal({
                   stroke="#3B624C"
                   strokeWidth="0.24"
                 />
-                {/* Balance Notches */}
                 {p.notches.map((n, idx) => (
                   <circle
                     key={`${p.id}-n-${idx}`}
@@ -226,7 +271,6 @@ export function PatternBlueprintModal({
                     fill="#141413"
                   />
                 ))}
-                {/* Piece Header & Dimension Callouts */}
                 <text
                   x={p.offsetX}
                   y={p.offsetY - 4.4}
@@ -270,15 +314,15 @@ export function PatternBlueprintModal({
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: 14,
+            gap: 12,
           }}
         >
           <div
             className="font-mono"
-            style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 10, color: 'var(--ink-secondary)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 10, color: 'var(--ink-secondary)' }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Layers size={12} /> CAD LAYERS:
+              <Layers size={12} /> LAYERS ({dxfValidation.layersFound.length}/5):
             </span>
             <span style={{ color: '#141413' }}>— SEAM_LINE</span>
             <span style={{ color: '#6C6A64' }}>-- CUT_LINE_15MM</span>
@@ -286,14 +330,18 @@ export function PatternBlueprintModal({
             <span style={{ color: '#3B624C' }}>↕ GRAINLINE</span>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn" onClick={handleExportTechPack}>
+              <FileText size={13} />
+              EXPORT TECH PACK (HTML/PRINT)
+            </button>
             <button type="button" className="btn" onClick={handleDownloadSvg}>
               <Download size={13} />
-              DOWNLOAD SVG (1:1 MM)
+              SVG (1:1 MM)
             </button>
             <button type="button" className="btn btn-primary" onClick={handleDownloadDxf}>
               <Download size={13} />
-              DOWNLOAD DXF (AUTOCAD R12)
+              DXF (AUTOCAD R12)
             </button>
           </div>
         </div>

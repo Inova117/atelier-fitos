@@ -311,6 +311,8 @@ export function FittingRoomStudio({
             size={studio.selectedSize ?? sim?.recommendedSize ?? 'M'}
             lengthVariant={studio.lengthVariant}
             postureMode={studio.postureMode}
+            simulation={sim}
+            sustainability={studio.simResult?.sustainability ?? null}
             onClose={() => setShowPatternModal(false)}
           />
         </Suspense>

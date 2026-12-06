@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   EDITORIAL_CATALOG,
   XpbdClothSolver,
+  calculateOrderSustainabilityImpact,
   exportPatternToDxfR12,
   exportPatternToSvgMm,
   generateGarmentPatternBlueprint,
+  generatePrintableTechPackHtml,
   polygonAreaCm2,
   simulateGarmentFit,
+  validateDxfR12RoundTrip,
   type AnthropometricProfile,
   type BodySdfSampler,
 } from '../src/index.js';
@@ -74,6 +77,8 @@ describe('XPBD Real-Time Cloth Physics Solver', () => {
 
     for (let i = 0; i < solver.vertexCount; i++) {
       if (solver.invMass[i] === 0) continue;
+      // Only torso vertices collide against the elliptical torso SDF; sleeve vertices collide against arm capsules
+      if (i >= (solver.heightSegs + 1) * solver.radialSegs) continue;
       const x = solver.positions[i * 3];
       const y = solver.positions[i * 3 + 1];
       const z = solver.positions[i * 3 + 2];
@@ -86,6 +91,73 @@ describe('XPBD Real-Time Cloth Physics Solver', () => {
       const norm = Math.hypot(x / s.rx, z / Math.max(0.04, s.rz + zBio));
       expect(norm).toBeGreaterThanOrEqual(0.999);
     }
+  });
+
+  it('builds 3-panel sleeved topology for blazer, 3-panel bifurcated legs for trouser, and GSM-scaled motion impulse', () => {
+    const trouser = EDITORIAL_CATALOG.find((g) => g.category === 'trouser') ?? EDITORIAL_CATALOG[4];
+    const overcoat = EDITORIAL_CATALOG.find((g) => g.croquisType === 'coat') ?? EDITORIAL_CATALOG[7];
+    const sdf = createTestBodySdf(BASE_PROFILE.chestCm, BASE_PROFILE.waistCm, BASE_PROFILE.hipCm);
+
+    const blazerSolver = new XpbdClothSolver({
+      garment: blazer,
+      profile: BASE_PROFILE,
+      simulation: null,
+      yStart: 0.62,
+      yEnd: 1.35,
+      radialSegs: 24,
+      heightSegs: 16,
+      bodySdf: sdf,
+    });
+    expect(blazerSolver.topology).toBe('sleeved-torso');
+    expect(blazerSolver.panelCount).toBe(3);
+    expect(blazerSolver.seamConstraintCount).toBeGreaterThanOrEqual(20);
+    expect(blazerSolver.capsules.length).toBe(2);
+
+    const trouserSolver = new XpbdClothSolver({
+      garment: trouser,
+      profile: BASE_PROFILE,
+      simulation: null,
+      yStart: 0.67,
+      yEnd: 1.06,
+      radialSegs: 24,
+      heightSegs: 10,
+      bodySdf: sdf,
+    });
+    expect(trouserSolver.topology).toBe('bifurcated-trouser');
+    expect(trouserSolver.panelCount).toBe(3);
+    expect(trouserSolver.seamConstraintCount).toBeGreaterThanOrEqual(24);
+    expect(trouserSolver.capsules.length).toBe(2);
+    let trTel = trouserSolver.computeTelemetry();
+    for (let k = 0; k < 20; k++) trTel = trouserSolver.step(1 / 60, 4);
+    expect(trTel.isStable).toBe(true);
+
+    // GSM-scaled Motion Impulse: 130 GSM mulberry silk responds with higher kinetic energy than 490 GSM overcoat
+    const silkSolver = new XpbdClothSolver({
+      garment: silkDress,
+      profile: BASE_PROFILE,
+      simulation: null,
+      yStart: 0.34,
+      yEnd: 1.35,
+      radialSegs: 24,
+      heightSegs: 16,
+      bodySdf: sdf,
+    });
+    const coatSolver = new XpbdClothSolver({
+      garment: overcoat,
+      profile: BASE_PROFILE,
+      simulation: null,
+      yStart: 0.34,
+      yEnd: 1.35,
+      radialSegs: 24,
+      heightSegs: 16,
+      bodySdf: sdf,
+    });
+    const silkImpulse = silkSolver.applyMotionImpulse(1.2);
+    const coatImpulse = coatSolver.applyMotionImpulse(1.2);
+    expect(silkSolver.topology).toBe('bias-dress');
+    expect(silkImpulse.kineticEnergy / silkSolver.vertexCount).toBeGreaterThan(
+      coatImpulse.kineticEnergy / coatSolver.vertexCount,
+    );
   });
 
   it('derives heavier vertex mass (lower invMass) for high-GSM tailoring wool vs lightweight bias silk', () => {
@@ -276,5 +348,36 @@ describe('Industrial 2D Flat Pattern Generator & SVG/DXF CAD Exporter', () => {
     expect(dxf).toContain('POLYLINE');
     expect(dxf).toContain('SEQEND');
     expect(dxf.trimEnd().endsWith('EOF')).toBe(true);
+
+    // Round-trip DXF R12 geometric & structural validation
+    const report = validateDxfR12RoundTrip(dxf, bp);
+    expect(report.valid).toBe(true);
+    expect(report.acadVersion).toBe('AC1009');
+    expect(report.units).toBe(4);
+    expect(report.missingLayers).toEqual([]);
+    expect(report.nanCoordinateCount).toBe(0);
+    expect(report.closedPolylineCount).toBe(bp.pieces.length * 2);
+    expect(report.areaDeltaPct).toBeLessThanOrEqual(1.0);
+
+    // Corrupted DXF missing EOF must be rejected cleanly
+    const broken = validateDxfR12RoundTrip(dxf.replace('EOF', ''), bp);
+    expect(broken.valid).toBe(false);
+    expect(broken.errors.some((e) => e.includes('EOF'))).toBe(true);
+
+    // Printable HTML Tech-Pack generation
+    const sim = simulateGarmentFit(blazer, BASE_PROFILE, { selectedSize: 'M', lengthVariant: 'regular' });
+    const sust = calculateOrderSustainabilityImpact(sim);
+    const html = generatePrintableTechPackHtml({
+      garment: blazer,
+      profile: BASE_PROFILE,
+      blueprint: bp,
+      dxfValidation: report,
+      simulation: sim,
+      sustainability: sust,
+    });
+    expect(html).toContain('@media print');
+    expect(html).toContain('DXF R12 VERIFIED');
+    expect(html).toContain(blazer.sku);
+    expect(html).toContain('<svg');
   });
 });
