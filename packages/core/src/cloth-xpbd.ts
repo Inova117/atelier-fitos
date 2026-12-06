@@ -1,23 +1,22 @@
+import {
+  anatomicalZOffset,
+  buildMultiPanelClothMesh,
+  resolveCapsuleCollision,
+  type BodySdfSample,
+  type BodySdfSampler,
+  type CapsuleSdf,
+  type ClothTopologyKind,
+  type XpbdConstraint,
+} from './cloth-panels.js';
 import type { AnthropometricProfile, FitSimulationResult, GarmentSpec } from './types.js';
 
-export interface BodySdfSample {
-  rx: number;
-  rz: number;
-  asymX: number;
-  tNorm: number;
-}
-export type BodySdfSampler = (y: number) => BodySdfSample;
-
-export interface XpbdConstraint {
-  i: number;
-  j: number;
-  restLength: number;
-  compliance: number;
-  kind: 'weft' | 'warp' | 'shear' | 'bend';
-}
+export type { BodySdfSample, BodySdfSampler, CapsuleSdf, ClothTopologyKind, XpbdConstraint };
 
 export interface XpbdTelemetry {
   stepCount: number;
+  topology: ClothTopologyKind;
+  panelCount: number;
+  seamConstraintCount: number;
   vertexCount: number;
   constraintCount: number;
   maxStrainPct: number;
@@ -41,22 +40,18 @@ export interface XpbdClothConfig {
 
 const GRAVITY = -9.81;
 
-function anatomicalZOffset(tNorm: number, sinT: number, bustScale: number): number {
-  const bust = Math.exp(-(((tNorm - 0.71) / 0.13) ** 2)) * Math.max(0, sinT) ** 2.2 * bustScale;
-  const lumbar = -Math.exp(-(((tNorm - 0.48) / 0.14) ** 2)) * Math.max(0, -sinT) ** 3 * 0.015;
-  const glute = Math.exp(-(((tNorm - 0.2) / 0.13) ** 2)) * Math.max(0, -sinT) ** 2 * 0.019;
-  return bust + lumbar + glute;
-}
-
 /**
- * Extended Position-Based Dynamics (XPBD — Macklin, Müller & Chentanez 2016 Algorithm 1)
- * Real-time anisotropic cloth physics solver with GSM-derived vertex mass,
- * warp/weft/shear/bending constraints, continuous body SDF collision, and
- * true spring-elongation mechanical strain telemetry.
+ * Multi-Panel Extended Position-Based Dynamics (XPBD — Macklin, Müller & Chentanez 2016)
+ * Simulates torso + articulated sleeves (with armscye seam constraints & arm capsule SDFs),
+ * bifurcated trouser legs (with thigh/calf capsule SDFs), and bias-cut dresses with
+ * GSM-scaled vertex mass, aerodynamic motion impulse response, and real mechanical strain.
  */
 export class XpbdClothSolver {
   public readonly radialSegs: number;
   public readonly heightSegs: number;
+  public readonly topology: ClothTopologyKind;
+  public readonly panelCount: number;
+  public readonly seamConstraintCount: number;
   public readonly vertexCount: number;
 
   public readonly positions: Float32Array;
@@ -67,161 +62,54 @@ export class XpbdClothSolver {
   public readonly vertexStrain: Float32Array;
   public readonly uvs: Float32Array;
   public readonly indices: Uint32Array;
-
   public readonly constraints: XpbdConstraint[];
+  public readonly capsules: CapsuleSdf[];
+
+  private readonly useTorsoSdf: Uint8Array;
   private readonly lambdas: Float32Array;
   private readonly bodySdf: BodySdfSampler;
+  private readonly gsm: number;
   private readonly skinOffsetM = 0.0065;
   private readonly airDragPerSubstep = 0.945;
 
   private stepCount = 0;
+  private impulsePhase = 0;
 
   constructor(config: XpbdClothConfig) {
     this.radialSegs = config.radialSegs ?? 36;
     this.heightSegs = config.heightSegs ?? 24;
     this.bodySdf = config.bodySdf;
+    this.gsm = Math.max(80, config.garment.fabric.gsm);
 
-    const cols = this.radialSegs;
-    const rows = this.heightSegs + 1;
-    this.vertexCount = cols * rows;
+    const built = buildMultiPanelClothMesh({
+      garment: config.garment,
+      profile: config.profile,
+      simulation: config.simulation,
+      yStart: config.yStart,
+      yEnd: config.yEnd,
+      radialSegs: this.radialSegs,
+      heightSegs: this.heightSegs,
+      bodySdf: config.bodySdf,
+      vNeckDepth: config.vNeckDepth ?? 0.075,
+      hemFlare: config.hemFlare ?? 0.018,
+      skinOffsetM: this.skinOffsetM,
+    });
 
-    this.positions = new Float32Array(this.vertexCount * 3);
-    this.prevPositions = new Float32Array(this.vertexCount * 3);
+    this.topology = built.topology;
+    this.panelCount = built.panelCount;
+    this.seamConstraintCount = built.seamConstraintCount;
+    this.vertexCount = built.vertexCount;
+    this.positions = built.positions;
+    this.prevPositions = new Float32Array(built.positions);
+    this.initialPositions = new Float32Array(built.positions);
     this.velocities = new Float32Array(this.vertexCount * 3);
-    this.initialPositions = new Float32Array(this.vertexCount * 3);
-    this.invMass = new Float32Array(this.vertexCount);
+    this.invMass = built.invMass;
     this.vertexStrain = new Float32Array(this.vertexCount);
-    this.uvs = new Float32Array(this.vertexCount * 2);
-
-    const { garment, simulation, yStart, yEnd } = config;
-    const zoneMap = new Map(simulation?.zones.map((z) => [z.zone, z]) ?? []);
-
-    const easeOffsetM = (t: number): number => {
-      const zName = t > 0.78 ? 'shoulder' : t > 0.54 ? 'chest' : t > 0.32 ? 'waist' : 'hip';
-      const easeCm = zoneMap.get(zName)?.easeDeltaCm ?? 6;
-      return Math.max(this.skinOffsetM + 0.003, 0.011 + easeCm / (Math.PI * 200));
-    };
-
-    const hemFlare = config.hemFlare ?? 0.018;
-    const vNeckDepth = config.vNeckDepth ?? 0.075;
-
-    // Physical vertex mass derived directly from fabric GSM (g/m²) and mesh patch area
-    const approxSurfaceArea = Math.max(0.35, (yEnd - yStart) * 0.95);
-    const patchArea = approxSurfaceArea / Math.max(1, this.vertexCount);
-    const fabricKgPerM2 = Math.max(0.08, garment.fabric.gsm / 1000);
-    const vertexMassKg = Math.max(0.00025, fabricKgPerM2 * patchArea);
-    const baseInvMass = 1 / vertexMassKg;
-
-    for (let iy = 0; iy < rows; iy++) {
-      const t = iy / this.heightSegs;
-      const baseY = yStart + (yEnd - yStart) * t;
-      const radialEase = easeOffsetM(t);
-      const flare = (1 - t) ** 2.1 * hemFlare;
-
-      for (let ix = 0; ix < cols; ix++) {
-        const idx = iy * cols + ix;
-        const u = ix / cols;
-        const theta = u * Math.PI * 2;
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-
-        let y = baseY;
-        if (vNeckDepth > 0 && t > 0.76) {
-          const topF = ((t - 0.76) / 0.24) ** 1.35;
-          // Crisp narrow tailored V-neck aligned inside the lapel roll (no wide scoop)
-          y -= vNeckDepth * topF * Math.max(0, sinT) ** 14;
-        }
-
-        // Sample body SDF at actual vertex elevation y so every vertex starts cleanly outside the SDF
-        const sdf = this.bodySdf(y);
-        const zBio = anatomicalZOffset(sdf.tNorm, sinT, 0.022);
-        const isShoulderYoke = iy >= this.heightSegs - 2;
-        const dropLiftY = isShoulderYoke ? 0 : (1 - t) * 0.012;
-        const collarFade = t > 0.88 ? 1 - (t - 0.88) / 0.12 : 1;
-        const effEase = this.skinOffsetM + 0.004 + (radialEase - (this.skinOffsetM + 0.004)) * collarFade;
-        const rx = sdf.rx + effEase + flare;
-        const rz = sdf.rz + effEase * 0.96 + flare * 0.85 + zBio;
-
-        const x = rx * cosT + sdf.asymX;
-        const z = rz * sinT;
-        const p3 = idx * 3;
-        this.positions[p3] = this.prevPositions[p3] = this.initialPositions[p3] = x;
-        this.positions[p3 + 1] = this.prevPositions[p3 + 1] = this.initialPositions[p3 + 1] = y + dropLiftY;
-        this.positions[p3 + 2] = this.prevPositions[p3 + 2] = this.initialPositions[p3 + 2] = z;
-
-        this.uvs[idx * 2] = u;
-        this.uvs[idx * 2 + 1] = t;
-        this.invMass[idx] = isShoulderYoke ? 0 : baseInvMass;
-      }
-    }
-
-    const triIndices: number[] = [];
-    for (let iy = 0; iy < this.heightSegs; iy++) {
-      for (let ix = 0; ix < cols; ix++) {
-        const nextX = (ix + 1) % cols;
-        const a = iy * cols + ix;
-        const b = (iy + 1) * cols + ix;
-        const c = (iy + 1) * cols + nextX;
-        const d = iy * cols + nextX;
-        triIndices.push(a, b, d, b, c, d);
-      }
-    }
-    this.indices = new Uint32Array(triIndices);
-
-    // Physical XPBD compliances scaled cleanly to patch invMass so stiffness matches textile mechanics
-    const weftStretch = Math.max(0.8, garment.fabric.weftStretchPct);
-    const warpStretch = Math.max(0.6, garment.fabric.warpStretchPct);
-    const massScale = baseInvMass * 1e-6;
-    const weftCompliance = massScale * 0.004 * (weftStretch / 2.5) ** 1.35;
-    const warpCompliance = massScale * 0.002 * (warpStretch / 2.0) ** 1.25;
-    const shearCompliance =
-      massScale *
-      (garment.fabric.construction === 'bias-cut'
-        ? 0.65
-        : garment.fabric.construction === 'knit'
-          ? 0.45
-          : 0.08);
-    const stiffnessScale = Math.max(0.25, garment.fabric.drapeCoefficient * (garment.fabric.gsm / 220));
-    const bendCompliance = (massScale * 1.4) / stiffnessScale;
-
-    this.constraints = [];
-    const addConstraint = (
-      i: number,
-      j: number,
-      compliance: number,
-      kind: XpbdConstraint['kind'],
-      restScale = 1.0,
-    ) => {
-      if (this.invMass[i] === 0 && this.invMass[j] === 0) return;
-      const dist = Math.hypot(
-        this.positions[i * 3] - this.positions[j * 3],
-        this.positions[i * 3 + 1] - this.positions[j * 3 + 1],
-        this.positions[i * 3 + 2] - this.positions[j * 3 + 2],
-      );
-      if (dist > 1e-5) this.constraints.push({ i, j, restLength: dist * restScale, compliance, kind });
-    };
-
-    const weftRestScale = (iy: number): number => {
-      const t = iy / this.heightSegs;
-      const z = zoneMap.get(t > 0.78 ? 'shoulder' : t > 0.54 ? 'chest' : t > 0.32 ? 'waist' : 'hip');
-      return !z || z.easeDeltaCm >= 0 ? 1.0 : Math.max(0.86, z.garmentCm / Math.max(1, z.bodyEffectiveCm));
-    };
-
-    for (let iy = 0; iy < rows; iy++) {
-      const wScale = weftRestScale(iy);
-      for (let ix = 0; ix < cols; ix++) {
-        const idx = iy * cols + ix;
-        addConstraint(idx, iy * cols + ((ix + 1) % cols), weftCompliance, 'weft', wScale);
-        if (iy < this.heightSegs) {
-          addConstraint(idx, (iy + 1) * cols + ix, warpCompliance, 'warp', 1.0);
-          addConstraint(idx, (iy + 1) * cols + ((ix + 1) % cols), shearCompliance, 'shear', 1.0);
-          addConstraint(idx, (iy + 1) * cols + ((ix - 1 + cols) % cols), shearCompliance, 'shear', 1.0);
-        }
-        addConstraint(idx, iy * cols + ((ix + 2) % cols), bendCompliance, 'bend', 1.0);
-        if (iy + 2 < rows) addConstraint(idx, (iy + 2) * cols + ix, bendCompliance, 'bend', 1.0);
-      }
-    }
-
+    this.uvs = built.uvs;
+    this.indices = built.indices;
+    this.constraints = built.constraints;
+    this.capsules = built.capsules;
+    this.useTorsoSdf = built.useTorsoSdfForVertex;
     this.lambdas = new Float32Array(this.constraints.length);
   }
 
@@ -232,6 +120,34 @@ export class XpbdClothSolver {
     this.vertexStrain.fill(0);
     this.lambdas.fill(0);
     this.stepCount = 0;
+    this.impulsePhase = 0;
+  }
+
+  /**
+   * Apply a smooth runway stride / studio air-draft impulse scaled inversely by textile GSM
+   * so lightweight 130 GSM mulberry silk ripples far more dynamically than 490 GSM wool overcoat.
+   */
+  public applyMotionImpulse(strength = 1.0): XpbdTelemetry {
+    this.impulsePhase += 1.15;
+    const gsmResponsiveness = Math.max(0.28, Math.min(1.85, 220 / this.gsm));
+    const amp = 0.72 * strength * gsmResponsiveness;
+
+    for (let i = 0; i < this.vertexCount; i++) {
+      if (this.invMass[i] === 0) continue;
+      const i3 = i * 3;
+      const x = this.positions[i3];
+      const y = this.positions[i3 + 1];
+      const z = this.positions[i3 + 2];
+      // Lower hems, sleeves, and trouser cuffs carry stronger aerodynamic swing than shoulder yoke
+      const heightFactor = Math.max(0.2, Math.min(1.25, 1.45 - y));
+      const wave = Math.sin(x * 7.5 + y * 5.2 + this.impulsePhase);
+      const stride = Math.cos(x * 4.2 + this.impulsePhase * 0.7);
+      this.velocities[i3] += amp * heightFactor * (0.55 * wave + 0.35);
+      this.velocities[i3 + 1] += amp * heightFactor * 0.12 * Math.abs(wave);
+      this.velocities[i3 + 2] += amp * heightFactor * (0.85 * stride + 0.25 * Math.sin(z * 8));
+    }
+
+    return this.computeTelemetry();
   }
 
   public step(dtSec = 1 / 60, substeps = 4): XpbdTelemetry {
@@ -258,7 +174,7 @@ export class XpbdClothSolver {
         this.positions[i3 + 2] += this.velocities[i3 + 2] * h;
       }
 
-      // 2. XPBD Distance Constraints (2 Gauss-Seidel passes per substep)
+      // 2. XPBD Distance & Seam Constraints (2 Gauss-Seidel passes per substep)
       this.lambdas.fill(0);
       for (let iter = 0; iter < 2; iter++) {
         for (let cIdx = 0; cIdx < this.constraints.length; cIdx++) {
@@ -295,41 +211,49 @@ export class XpbdClothSolver {
         }
       }
 
-      // 3. Continuous Elliptical Stockman SDF Collision + Velocity Update
+      // 3. Continuous Torso Elliptical SDF + Anatomical Arm/Leg Capsule SDF Collisions
       for (let i = 0; i < this.vertexCount; i++) {
         if (this.invMass[i] === 0) continue;
         const i3 = i * 3;
-        const x = this.positions[i3];
-        const y = this.positions[i3 + 1];
-        const z = this.positions[i3 + 2];
-
-        const sdf = this.bodySdf(y);
-        const localX = x - sdf.asymX;
-        const sinT = Math.sin(Math.atan2(z, localX));
-        const minRx = sdf.rx + this.skinOffsetM;
-        const minRz = Math.max(0.04, sdf.rz + anatomicalZOffset(sdf.tNorm, sinT, 0.022) + this.skinOffsetM);
-
         let collided = false;
-        const ellipNorm = Math.hypot(localX / minRx, z / minRz);
-        if (ellipNorm < 1.0 && ellipNorm > 1e-5) {
-          const push = 1.0 / ellipNorm;
-          this.positions[i3] = localX * push + sdf.asymX;
-          this.positions[i3 + 2] = z * push;
-          collided = true;
+
+        if (this.useTorsoSdf[i] === 1) {
+          const x = this.positions[i3];
+          const y = this.positions[i3 + 1];
+          const z = this.positions[i3 + 2];
+          const sdf = this.bodySdf(y);
+          const localX = x - sdf.asymX;
+          const sinT = Math.sin(Math.atan2(z, localX));
+          const minRx = sdf.rx + this.skinOffsetM;
+          const minRz = Math.max(0.04, sdf.rz + anatomicalZOffset(sdf.tNorm, sinT, 0.022) + this.skinOffsetM);
+
+          const ellipNorm = Math.hypot(localX / minRx, z / minRz);
+          if (ellipNorm < 1.0 && ellipNorm > 1e-5) {
+            const push = 1.0 / ellipNorm;
+            this.positions[i3] = localX * push + sdf.asymX;
+            this.positions[i3 + 2] = z * push;
+            collided = true;
+          }
+        } else {
+          for (const cap of this.capsules) {
+            if (resolveCapsuleCollision(this.positions, i3, cap, this.skinOffsetM)) {
+              collided = true;
+            }
+          }
         }
+
         if (this.positions[i3 + 1] < 0.04) {
           this.positions[i3 + 1] = 0.04;
           collided = true;
         }
 
-        // XPBD Velocity Derivation with Coulomb linen friction on body contact
         const friction = collided ? 0.45 : 1.0;
         let vx = (this.positions[i3] - this.prevPositions[i3]) * invH * friction;
         let vy = (this.positions[i3 + 1] - this.prevPositions[i3 + 1]) * invH * friction;
         let vz = (this.positions[i3 + 2] - this.prevPositions[i3 + 2]) * invH * friction;
         const speed = Math.hypot(vx, vy, vz);
-        if (speed > 1.6) {
-          const sScale = 1.6 / speed;
+        if (speed > 1.8) {
+          const sScale = 1.8 / speed;
           vx *= sScale;
           vy *= sScale;
           vz *= sScale;
@@ -371,7 +295,11 @@ export class XpbdClothSolver {
     let isStable = true;
     for (let i = 0; i < this.vertexCount; i++) {
       const i3 = i * 3;
-      if (!Number.isFinite(this.positions[i3]) || !Number.isFinite(this.positions[i3 + 1]) || !Number.isFinite(this.positions[i3 + 2])) {
+      if (
+        !Number.isFinite(this.positions[i3]) ||
+        !Number.isFinite(this.positions[i3 + 1]) ||
+        !Number.isFinite(this.positions[i3 + 2])
+      ) {
         isStable = false;
         break;
       }
@@ -383,6 +311,9 @@ export class XpbdClothSolver {
 
     return {
       stepCount: this.stepCount,
+      topology: this.topology,
+      panelCount: this.panelCount,
+      seamConstraintCount: this.seamConstraintCount,
       vertexCount: this.vertexCount,
       constraintCount: this.constraints.length,
       maxStrainPct: Number((maxStrain * 100).toFixed(2)),

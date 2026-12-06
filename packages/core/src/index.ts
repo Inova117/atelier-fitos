@@ -9,4 +9,6 @@ export * from './advisor-engine.js';
 export * from './cloth-xpbd.js';
 export * from './pattern-blocks.js';
 export * from './pattern-export.js';
+export * from './dxf-validator.js';
+export * from './techpack-sheet.js';
 

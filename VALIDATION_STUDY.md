@@ -1,6 +1,6 @@
 # ATELIER // FITOS — 1,000-Profile ANSUR-II Anthropometric & XPBD Validation Study
 
-> **Reproducible Benchmark** — Run `npm run validate:fit` (deterministic seed `20260418`, executed in `3470 ms`).
+> **Reproducible Benchmark** — Run `npm run validate:fit` (deterministic seed `20260418`, executed in `5216 ms`).
 > Raw machine-readable output: [`data/fit-validation-1000.json`](./data/fit-validation-1000.json).
 
 ## 1. Cohort Design (ANSUR-II Calibrated Inclusive Population)
@@ -44,12 +44,12 @@ In `14.25%` of RTW evaluations—concentrated among extreme hourglass/pear ratio
 ## 5. Real-Time XPBD Cloth Physics & 2D CAD Pattern Benchmark
 - **Simulated Cloth Drops:** `120` stratified drops (`100` XPBD substeps each under `-9.81 m/s²` gravity + continuous elliptical Stockman SDF collision).
 - **Numerical Stability (Zero NaNs / Divergences):** **100%** (`120/120`).
-- **Mechanical Peak Spring Strain (Mean / P95):** `3.79%` / `14.9%`.
+- **Mechanical Peak Spring Strain (Mean / P95):** `5.31%` / `14.93%`.
 - **2D Flat Pattern Blocks Verified (1.5 cm Seam Allowance + Area Check):** `120/120`.
 
 | Fabric Construction | Simulated Drops | Stability | Mean Peak XPBD Strain |
 | --- | ---: | ---: | ---: |
-| structured-tailoring | 30 | 100% | 2.07% |
-| technical-stretch | 30 | 100% | 1.24% |
-| woven | 30 | 100% | 4.18% |
-| bias-cut | 30 | 100% | 7.68% |
+| structured-tailoring | 30 | 100% | 3.92% |
+| technical-stretch | 30 | 100% | 3.59% |
+| woven | 30 | 100% | 6.05% |
+| bias-cut | 30 | 100% | 7.67% |

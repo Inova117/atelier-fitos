@@ -7,9 +7,9 @@ import type {
   GarmentSpec,
   XpbdTelemetry,
 } from '@atelier/core';
-import { RotateCcw, RotateCw } from 'lucide-react';
+import { RotateCcw, RotateCw, Wind } from 'lucide-react';
 import { buildXpbdGarmentHandle, type XpbdGarmentHandle } from '../three/clothPhysics';
-import { buildCoutureGarmentGroup, type ViewportRenderMode } from '../three/garmentMesh';
+import type { ViewportRenderMode } from '../three/garmentMesh';
 import { createSoftShadowTexture, createStudioBackdropTexture } from '../three/pbrTextures';
 import {
   buildStockmanDressForm,
@@ -204,9 +204,7 @@ export function Parametric3DViewport({ profile, garment, simulation, compact = f
     }
   }, [renderMode]);
 
-  const trouserRenderMode = garment.category === 'trouser' ? renderMode : 'editorial';
-
-  // Rebuild Stockman Dress-Form & Live XPBD Cloth Garment with strict GPU disposal
+  // Rebuild Stockman Dress-Form & Live Multi-Panel XPBD Cloth Garment with strict GPU disposal
   useEffect(() => {
     const group = dynamicGroupRef.current;
     if (!group) return;
@@ -222,33 +220,19 @@ export function Parametric3DViewport({ profile, garment, simulation, compact = f
     const { group: formGroup, metrics } = buildStockmanDressForm(profile, isSeated, tracker);
     group.add(formGroup);
 
-    if (garment.category === 'trouser') {
-      const trouserGroup = buildCoutureGarmentGroup({
-        profile,
-        garment,
-        simulation,
-        metrics,
-        isSeated,
-        renderMode: trouserRenderMode,
-        tracker,
-      });
-      group.add(trouserGroup);
-      setXpbdTelemetry(null);
-    } else {
-      const handle = buildXpbdGarmentHandle({
-        profile,
-        garment,
-        simulation,
-        metrics,
-        isSeated,
-        renderMode: renderModeRef.current,
-        tracker,
-      });
-      xpbdHandleRef.current = handle;
-      group.add(handle.group);
-      setXpbdTelemetry(handle.solver.computeTelemetry());
-    }
-  }, [profile, garment, simulation, trouserRenderMode]);
+    const handle = buildXpbdGarmentHandle({
+      profile,
+      garment,
+      simulation,
+      metrics,
+      isSeated,
+      renderMode: renderModeRef.current,
+      tracker,
+    });
+    xpbdHandleRef.current = handle;
+    group.add(handle.group);
+    setXpbdTelemetry(handle.solver.computeTelemetry());
+  }, [profile, garment, simulation]);
 
   if (webglError) {
     return (
@@ -284,7 +268,7 @@ export function Parametric3DViewport({ profile, garment, simulation, compact = f
         </span>
         <span>
           {xpbdTelemetry
-            ? `XPBD ${xpbdTelemetry.vertexCount}V · MAX ε ${xpbdTelemetry.maxStrainPct}% · `
+            ? `XPBD ${xpbdTelemetry.panelCount}P · ${xpbdTelemetry.vertexCount}V · MAX ε ${xpbdTelemetry.maxStrainPct}% · `
             : ''}
           {profile.heightCm} CM · {profile.chestCm}/{profile.waistCm}/{profile.hipCm}
         </span>
@@ -311,36 +295,48 @@ export function Parametric3DViewport({ profile, garment, simulation, compact = f
           ))}
         </div>
 
-        {garment.category !== 'trouser' && (
-          <>
-            <span className="dock-divider" />
-            <div className="dock-group">
-              <button
-                type="button"
-                className={`dock-link ${drapeLive ? 'active' : ''}`}
-                onClick={() => setDrapeLive((v) => !v)}
-                title="Toggle Live XPBD Cloth Physics Simulation"
-              >
-                {drapeLive ? 'Drape Live' : 'Drape Paused'}
-              </button>
-              <button
-                type="button"
-                className="dock-link"
-                onClick={() => {
-                  const h = xpbdHandleRef.current;
-                  if (h) {
-                    setDrapeLive(true);
-                    setXpbdTelemetry(h.resetDrop());
-                  }
-                }}
-                title="Reset XPBD Gravity Drop"
-                aria-label="Reset cloth drop"
-              >
-                <RotateCcw size={11} />
-              </button>
-            </div>
-          </>
-        )}
+        <span className="dock-divider" />
+        <div className="dock-group">
+          <button
+            type="button"
+            className={`dock-link ${drapeLive ? 'active' : ''}`}
+            onClick={() => setDrapeLive((v) => !v)}
+            title="Toggle Live XPBD Cloth Physics Simulation"
+          >
+            {drapeLive ? 'Drape Live' : 'Paused'}
+          </button>
+          <button
+            type="button"
+            className="dock-link"
+            onClick={() => {
+              const h = xpbdHandleRef.current;
+              if (h) {
+                setDrapeLive(true);
+                setXpbdTelemetry(h.triggerMotionImpulse(1.2));
+              }
+            }}
+            title="Apply Runway Stride / Breeze Motion Impulse (GSM-scaled)"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          >
+            <Wind size={11} />
+            Impulse
+          </button>
+          <button
+            type="button"
+            className="dock-link"
+            onClick={() => {
+              const h = xpbdHandleRef.current;
+              if (h) {
+                setDrapeLive(true);
+                setXpbdTelemetry(h.resetDrop());
+              }
+            }}
+            title="Reset XPBD Gravity Drop"
+            aria-label="Reset cloth drop"
+          >
+            <RotateCcw size={11} />
+          </button>
+        </div>
 
         <span className="dock-divider" />
 

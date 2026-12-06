@@ -299,12 +299,12 @@ export function buildStockmanDressForm(
   baseSeal.position.y = formBottomY - 0.008;
   group.add(baseSeal);
 
-  const armY = formBottomY + torsoH * 0.8;
+  const armY = formBottomY + torsoH * 0.785;
   for (const side of [-1, 1]) {
-    const cap = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.052, 0.052, 0.014, 28)), walnutMat);
-    cap.rotation.z = Math.PI / 2 - side * 0.22;
-    cap.scale.set(1.25, 1, 0.88);
-    cap.position.set(side * (shoulderHalfM * 0.94), armY, 0);
+    const cap = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 28)), walnutMat);
+    cap.rotation.z = Math.PI / 2 - side * 0.18;
+    cap.scale.set(0.88, 1, 0.82);
+    cap.position.set(side * (shoulderHalfM * 0.91), armY, 0);
     group.add(cap);
   }
 

@@ -1,8 +1,8 @@
 {
   "studyTitle": "ATELIER // FITOS — 1,000-Profile ANSUR-II Anthropometric & XPBD Cloth Validation Study",
-  "generatedAt": "2026-12-05T18:32:48.008Z",
+  "generatedAt": "2026-12-06T10:56:20.755Z",
   "deterministicSeed": 20260418,
-  "elapsedMs": 3470,
+  "elapsedMs": 5216,
   "cohort": {
     "profileCount": 1000,
     "catalogSkus": 8,
@@ -56,29 +56,29 @@
     "totalDropsSimulated": 120,
     "substepsPerDrop": 100,
     "numericalStabilityPct": 100,
-    "meanMaxStrainPct": 3.79,
-    "p95MaxStrainPct": 14.9,
+    "meanMaxStrainPct": 5.31,
+    "p95MaxStrainPct": 14.93,
     "patternBlocksVerified": "120/120",
     "byConstruction": {
       "structured-tailoring": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 2.07
+        "meanMaxStrainPct": 3.92
       },
       "technical-stretch": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 1.24
+        "meanMaxStrainPct": 3.59
       },
       "woven": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 4.18
+        "meanMaxStrainPct": 6.05
       },
       "bias-cut": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 7.68
+        "meanMaxStrainPct": 7.67
       }
     }
   },

@@ -53,7 +53,14 @@ export function App() {
       setCatalog(cat.items);
       setProfiles(prof.profiles);
       if (cat.items.length > 0 && !selectedGarment) {
-        setSelectedGarment(cat.items[0]);
+        const requestedSku =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('sku')?.toUpperCase()
+            : null;
+        const matched = requestedSku
+          ? cat.items.find((g) => g.sku.toUpperCase() === requestedSku)
+          : undefined;
+        setSelectedGarment(matched ?? cat.items[0]);
       }
       if (prof.profiles.length > 0 && !activeProfileId) {
         setActiveProfileId(prof.profiles[0].id);

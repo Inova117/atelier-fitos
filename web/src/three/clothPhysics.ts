@@ -16,6 +16,7 @@ export interface XpbdGarmentHandle {
   solver: XpbdClothSolver;
   stepAndSync: (dtSec: number, substeps?: number) => XpbdTelemetry;
   resetDrop: () => XpbdTelemetry;
+  triggerMotionImpulse: (strength?: number) => XpbdTelemetry;
   setRenderMode: (mode: ViewportRenderMode) => void;
 }
 
@@ -82,31 +83,36 @@ export function buildXpbdGarmentHandle(params: {
     return m;
   };
 
+  const isTrouser = garment.category === 'trouser';
   const isLong =
     garment.category === 'dress' || garment.croquisType === 'trench' || garment.croquisType === 'coat';
   const isTailoredLapel =
     garment.croquisType === 'blazer' || garment.croquisType === 'coat' || garment.croquisType === 'trench';
 
   const shoulderY = formBottomY + torsoH * 0.855;
-  const hemY = isSeated
-    ? garment.category === 'adaptive'
-      ? formBottomY + 0.035
-      : formBottomY - 0.02
-    : isLong
-      ? Math.max(0.24, formBottomY - 0.34)
-      : formBottomY - 0.055;
+  const hemY = isTrouser
+    ? formBottomY - 0.015
+    : isSeated
+      ? garment.category === 'adaptive'
+        ? formBottomY + 0.035
+        : formBottomY - 0.02
+      : isLong
+        ? Math.max(0.24, formBottomY - 0.34)
+        : formBottomY - 0.055;
+
+  const topY = isTrouser ? formBottomY + torsoH * 0.5 : formBottomY + torsoH * 0.905;
 
   const solver = new XpbdClothSolver({
     garment,
     profile,
     simulation,
     yStart: hemY,
-    yEnd: formBottomY + torsoH * 0.905,
-    radialSegs: 44,
-    heightSegs: 28,
+    yEnd: topY,
+    radialSegs: isTrouser ? 36 : 44,
+    heightSegs: isTrouser ? 12 : 28,
     bodySdf: createStockmanBodySdf(metrics),
-    vNeckDepth: isTailoredLapel ? 0.135 : garment.croquisType === 'dress' ? 0.095 : 0.036,
-    hemFlare: isLong ? 0.052 * (1 - garment.fabric.drapeCoefficient * 0.35) : 0.016,
+    vNeckDepth: isTrouser ? 0 : isTailoredLapel ? 0.135 : garment.croquisType === 'dress' ? 0.095 : 0.036,
+    hemFlare: isLong ? 0.058 * (1 - garment.fabric.drapeCoefficient * 0.35) : 0.016,
   });
 
   // Dynamic GPU BufferGeometry bound directly to XPBD solver arrays
@@ -269,6 +275,12 @@ export function buildXpbdGarmentHandle(params: {
     },
     resetDrop(): XpbdTelemetry {
       solver.reset();
+      const telemetry = solver.step(1 / 60, 4);
+      syncGpuBuffers();
+      return telemetry;
+    },
+    triggerMotionImpulse(strength = 1.15): XpbdTelemetry {
+      solver.applyMotionImpulse(strength);
       const telemetry = solver.step(1 / 60, 4);
       syncGpuBuffers();
       return telemetry;
