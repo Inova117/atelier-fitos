@@ -116,18 +116,21 @@ export function createTryOnAndFitRouter(database: AtelierDatabase): Hono {
         createdAt: new Date().toISOString(),
       });
 
-      database.insertMerchantEvent({
-        id: `evt-${crypto.randomUUID().slice(0, 8)}`,
-        merchantId: 'atelier-flagship',
-        sku: garment.sku,
-        eventType: 'tryon_completed',
-        recommendedSize: simulation.recommendedSize,
-        fitScore: simulation.overallFitScore,
-        returnRiskDropPct: sustainability.returnProbabilityDropPct,
-        co2AvoidedKg: sustainability.co2AvoidedKgPerOrder,
-        marginSavedEur: sustainability.merchantMarginProtectedEurPerOrder,
-        createdAt: new Date().toISOString(),
-      });
+      // Only record generative tryon_completed commerce telemetry when live Clothsy AI actually executed
+      if (vton.engine === 'clothsy-vton-v1' && vton.status === 'completed') {
+        database.insertMerchantEvent({
+          id: `evt-${crypto.randomUUID().slice(0, 8)}`,
+          merchantId: 'atelier-flagship',
+          sku: garment.sku,
+          eventType: 'tryon_completed',
+          recommendedSize: simulation.recommendedSize,
+          fitScore: simulation.overallFitScore,
+          returnRiskDropPct: sustainability.returnProbabilityDropPct,
+          co2AvoidedKg: sustainability.co2AvoidedKgPerOrder,
+          marginSavedEur: sustainability.merchantMarginProtectedEurPerOrder,
+          createdAt: new Date().toISOString(),
+        });
+      }
 
       return c.json({ session, vton, simulation, sustainability });
     } catch (err) {

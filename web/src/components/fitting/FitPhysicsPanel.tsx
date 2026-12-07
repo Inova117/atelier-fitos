@@ -170,7 +170,7 @@ export function FitPhysicsPanel({
           {/* Quiet Typographic Telemetry Metrics */}
           <div className="pattern-rule" style={{ paddingTop: 14, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
             <div>
-              <div className="kicker">RETURN RISK</div>
+              <div className="kicker">RETURN RISK (SCENARIO)</div>
               <div className="font-mono" style={{ fontSize: 15, marginTop: 4 }}>
                 <span style={{ textDecoration: 'line-through', color: 'var(--ink-muted)', fontSize: 11, marginRight: 5 }}>
                   {sim.baselineReturnRiskPct}%
@@ -180,16 +180,16 @@ export function FitPhysicsPanel({
                 </span>
               </div>
               <div className="font-mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
-                −{sim.returnReductionPct}% DROP
+                −{sim.returnReductionPct}% EST. (18–32% BENCH)
               </div>
             </div>
             <div>
-              <div className="kicker">LCA IMPACT</div>
+              <div className="kicker">LOGISTICS CO₂E EST.</div>
               <div className="font-mono" style={{ fontSize: 14, marginTop: 4 }}>
                 {sust.co2AvoidedKgPerOrder} kg CO₂e
               </div>
               <div className="font-mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
-                {sust.waterSavedLitersPerOrder} L WATER
+                0.85 KG / AVOIDED RETURN
               </div>
             </div>
             <div>

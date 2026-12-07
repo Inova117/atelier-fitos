@@ -270,7 +270,7 @@ export function FittingRoomStudio({
                 ? 'DISPATCHING TO CLOTHSY AI...'
                 : clothsyLiveConfigured
                   ? `RENDER CLOTHSY PHOTOREAL TRY-ON · SIZE ${studio.selectedSize ?? sim?.recommendedSize ?? 'M'}`
-                  : `RUN TRY-ON & CONSENT AUDIT · SIZE ${studio.selectedSize ?? sim?.recommendedSize ?? 'M'}`}
+                  : `ANATOMICAL FIT & TENSION OVERLAY (LOCAL CV) · SIZE ${studio.selectedSize ?? sim?.recommendedSize ?? 'M'}`}
             </button>
 
             {studio.tryOnError && (

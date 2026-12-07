@@ -24,7 +24,7 @@ import {
   type MerchantEventRecord,
   type TryOnSessionRecord,
 } from './db/schema.js';
-import { buildSeedMerchantEvents, buildSeedProfiles, buildSeedWardrobe } from './db/seed.js';
+import { buildSeedProfiles, buildSeedWardrobe } from './db/seed.js';
 
 export type { MerchantEventRecord, TryOnSessionRecord };
 
@@ -58,13 +58,8 @@ export class AtelierDatabase {
     if (wardrobeCount === 0) {
       for (const item of buildSeedWardrobe(now)) this.insertWardrobeItem(item);
     }
-
-    const eventCount = (
-      this.db.prepare('SELECT COUNT(*) as c FROM merchant_events').get() as { c: number }
-    ).c;
-    if (eventCount === 0) {
-      for (const evt of buildSeedMerchantEvents(Date.now())) this.insertMerchantEvent(evt);
-    }
+    // Live merchant_events telemetry starts clean (0 pre-seeded fake events).
+    // Sample events can be loaded explicitly via POST /api/merchant/seed-sample.
   }
 
   public ping(): boolean {

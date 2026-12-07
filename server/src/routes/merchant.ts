@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Hono } from 'hono';
 import { calculateMerchantRoi } from '../../../packages/core/src/index.js';
 import type { AtelierDatabase } from '../db.js';
+import { buildSeedMerchantEvents } from '../db/seed.js';
 import { merchantEventSchema, merchantRoiSchema } from './schemas.js';
 
 export function createMerchantRouter(database: AtelierDatabase): Hono {
@@ -30,6 +31,14 @@ export function createMerchantRouter(database: AtelierDatabase): Hono {
 
   router.get('/analytics', (c) => {
     return c.json({ analytics: database.getMerchantAnalytics() });
+  });
+
+  router.post('/seed-sample', (c) => {
+    const samples = buildSeedMerchantEvents(Date.now());
+    for (const evt of samples) {
+      database.insertMerchantEvent({ ...evt, id: `sample-${crypto.randomUUID().slice(0, 8)}` });
+    }
+    return c.json({ inserted: samples.length, sampleData: true, analytics: database.getMerchantAnalytics() }, 201);
   });
 
   router.post('/roi', async (c) => {

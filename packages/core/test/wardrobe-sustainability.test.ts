@@ -93,18 +93,21 @@ describe('Wardrobe Compatibility Graph & Sustainability LCA', () => {
     const sim = simulateGarmentFit(blazer, profile);
     const impact = calculateOrderSustainabilityImpact(sim);
 
-    expect(impact.co2AvoidedKgPerOrder).toBeGreaterThan(0.5);
-    expect(impact.waterSavedLitersPerOrder).toBeGreaterThan(300);
-    expect(impact.merchantMarginProtectedEurPerOrder).toBeGreaterThan(3);
+    // Honest logistics CO2e (0.85 kg/avoided return) & ~10% unresellable water fraction
+    expect(impact.co2AvoidedKgPerOrder).toBeGreaterThan(0.04);
+    expect(impact.co2AvoidedKgPerOrder).toBeLessThan(0.25);
+    expect(impact.waterSavedLitersPerOrder).toBeGreaterThan(4);
+    expect(impact.waterSavedLitersPerOrder).toBeLessThan(50);
+    expect(impact.merchantMarginProtectedEurPerOrder).toBeGreaterThan(1);
 
     const roi = calculateMerchantRoi({
       monthlyOrders: 10000,
       averageOrderValueEur: 280,
       baselineReturnRatePct: 34,
     });
-    expect(roi.returnsPreventedPerMonth).toBeGreaterThan(1000);
-    expect(roi.annualMarginSavedEur).toBeGreaterThan(350000);
-    expect(roi.annualCo2AvoidedKg).toBeGreaterThan(50000);
+    expect(roi.returnsPreventedPerMonth).toBeGreaterThan(700);
+    expect(roi.annualMarginSavedEur).toBeGreaterThan(200000);
+    expect(roi.annualCo2AvoidedKg).toBeGreaterThan(7000);
   });
 
   it('prevents incompatible same-layer pairings (trouser x trouser, dress x trouser)', () => {

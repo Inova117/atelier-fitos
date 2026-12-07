@@ -15,17 +15,26 @@ function buildGrading(
   for (let i = 0; i < SIZE_ORDER.length; i++) {
     const code = SIZE_ORDER[i];
     const delta = i - mIndex;
-    // Extended sizes (XXL-4XL) grade slightly more generously at chest/waist/hip per ASTM/ISO inclusive blocks
-    const extendedBoost = delta > 2 ? (delta - 2) * 0.22 : 0;
-    const eff = delta + extendedBoost;
+    // Non-linear ASTM D6960 / ISO 8559-2 plus-size proportion curves above L (delta > 1):
+    // Shoulder & length grade slower (0.76x/0.72x) while waist (1.28x), hip (1.22x), and chest (1.18x)
+    // expand along realistic extended-size body proportions rather than naive linear scaling.
+    const plusSteps = Math.max(0, delta - 1);
+    const baseSteps = delta - plusSteps;
+
+    const effShoulder = baseSteps + plusSteps * 0.76;
+    const effChest = baseSteps + plusSteps * 1.18;
+    const effWaist = baseSteps + plusSteps * 1.28;
+    const effHip = baseSteps + plusSteps * 1.22;
+    const effSleeve = baseSteps + plusSteps * 0.68;
+    const effLength = baseSteps + plusSteps * 0.72;
 
     out[code] = {
-      shoulderCm: Number((baseM.shoulderCm + delta * step.shoulder).toFixed(1)),
-      chestCm: Number((baseM.chestCm + eff * step.chest).toFixed(1)),
-      waistCm: Number((baseM.waistCm + eff * step.waist).toFixed(1)),
-      hipCm: Number((baseM.hipCm + eff * step.hip).toFixed(1)),
-      sleeveCm: Number((baseM.sleeveCm + delta * step.sleeve).toFixed(1)),
-      lengthCm: Number((baseM.lengthCm + delta * step.length).toFixed(1)),
+      shoulderCm: Number((baseM.shoulderCm + effShoulder * step.shoulder).toFixed(1)),
+      chestCm: Number((baseM.chestCm + effChest * step.chest).toFixed(1)),
+      waistCm: Number((baseM.waistCm + effWaist * step.waist).toFixed(1)),
+      hipCm: Number((baseM.hipCm + effHip * step.hip).toFixed(1)),
+      sleeveCm: Number((baseM.sleeveCm + effSleeve * step.sleeve).toFixed(1)),
+      lengthCm: Number((baseM.lengthCm + effLength * step.length).toFixed(1)),
     };
   }
   return out;

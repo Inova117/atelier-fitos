@@ -125,9 +125,8 @@ export function AtelierGuidedTour({
               Live XPBD Multi-Panel Physics
             </h3>
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--ink-secondary)' }}>
-              Real-time Macklin XPBD solver simulating torso + <strong>2 articulated sleeves</strong> stitched via
-              armscye seam constraints &amp; arm capsule SDFs (1,696 vertices). Test GSM-weighted inertia or switch to
-              bifurcated wide-leg trousers.
+              Real-time Macklin XPBD solver sewing <strong>5 pattern panels</strong> (Front-L/R with notched lapel
+              break, Back, 2 articulated sleeves) with spatial-hash self-collision &amp; woven wool twill PBR maps.
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
               <button
@@ -168,9 +167,9 @@ export function AtelierGuidedTour({
               Adaptive Wheelchair Kinematics
             </h3>
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--ink-secondary)' }}>
-              Switches to <strong>Seated Adaptive</strong> posture (+5.2 cm seated hip spread, +2.4 cm waist ease,
-              −4.5 cm lap-clearance anterior hem). Across our 1,000-profile ANSUR-II benchmark,{' '}
-              <strong>34.95%</strong> of wearers shift optimal size when seated.
+              Switches to <strong>Seated Adaptive</strong> posture using body-proportional biomechanics (hip spread,
+              seated waist ease, push-rim reach, and <strong>shortened outerwear back hem −4 to −6 cm</strong> so
+              wearers never sit on bunched wool).
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
               <button
@@ -233,9 +232,9 @@ export function AtelierGuidedTour({
               11 KB Shadow-DOM Commerce SDK
             </h3>
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--ink-secondary)' }}>
-              Drop-in <code>&lt;atelier-fit-button&gt;</code> Web Component with full Shadow-DOM CSS isolation,
-              cutting size-driven returns by up to <strong>−69.8%</strong> and avoiding{' '}
-              <strong>111.9 metric tons CO₂e</strong> per 100k orders.
+              Drop-in <code>&lt;atelier-fit-button&gt;</code> Web Component with Shadow-DOM isolation. Scenario
+              estimate (McKinsey/BoF <strong>18–32%</strong> size-return reduction benchmark · <strong>0.85 kg CO₂e</strong>{' '}
+              per avoided return parcel).
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
               <button

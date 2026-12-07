@@ -45,22 +45,29 @@ describe('Anisotropic Garment Fit Physics Engine', () => {
     expect(simM.overallFitScore).toBeGreaterThanOrEqual(80);
   });
 
-  it('applies seated/wheelchair ergonomic kinematics (hip spread, waist ease, hem clearance)', () => {
+  it('applies proportional seated/wheelchair biomechanics (hip spread, waist ease, shortened back hem)', () => {
     const standing = computeEffectiveBodyDimensions(baseProfile, 'standing');
     const seated = computeEffectiveBodyDimensions(baseProfile, 'seated');
 
-    expect(seated.hipCm).toBeCloseTo(standing.hipCm + 5.2, 1);
-    expect(seated.waistCm).toBeCloseTo(standing.waistCm + 2.4, 1);
-    expect(seated.lengthTargetCm).toBeCloseTo(standing.lengthTargetCm - 4.5, 1);
+    expect(seated.hipCm).toBeGreaterThan(standing.hipCm + 4.0);
+    expect(seated.waistCm).toBeGreaterThan(standing.waistCm + 1.8);
+    expect(seated.seatedBackHemReductionCm).toBeGreaterThanOrEqual(4.0);
+    expect(seated.seatedBackHemReductionCm).toBeLessThanOrEqual(6.0);
+    expect(seated.trouserBackRiseGainCm).toBeGreaterThanOrEqual(4.0);
+    expect(seated.lengthTargetCm).toBeLessThan(standing.lengthTargetCm - 3.9);
     expect(seated.adaptiveAdjustments.length).toBeGreaterThan(0);
   });
 
-  it('produces valid recommendations across all 8 catalog garments and cross-brand matrix', () => {
+  it('produces valid recommendations across all 8 catalog garments with ISO/EN 13402 matrix & realistic 18-32% return reduction', () => {
     for (const garment of EDITORIAL_CATALOG) {
       const sim = simulateGarmentFit(garment, baseProfile);
       expect(sim.overallFitScore).toBeGreaterThanOrEqual(70);
       expect(sim.crossBrandMatrix.length).toBe(5);
-      expect(sim.returnReductionPct).toBeGreaterThan(25);
+      expect(sim.crossBrandMatrix[0].brand).toContain('EN 13402');
+      expect(sim.returnReductionPct).toBeLessThanOrEqual(32.5);
+      if (sim.zones.every((z) => z.status !== 'critical_tension')) {
+        expect(sim.returnReductionPct).toBeGreaterThanOrEqual(18);
+      }
     }
   });
 

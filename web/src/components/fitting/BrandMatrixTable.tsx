@@ -11,7 +11,7 @@ export function BrandMatrixTable({ matrix, wardrobeReport }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div>
         <div className="kicker" style={{ marginBottom: 10 }}>
-          CROSS-BRAND BLOCK EQUIVALENCE
+          ISO / EN 13402 STANDARD EQUIVALENCE
         </div>
         <div className="brand-matrix-row">
           {matrix.map((b) => (

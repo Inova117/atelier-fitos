@@ -89,18 +89,25 @@ export function computeEffectiveBodyDimensions(
   hipCm: number;
   sleeveTargetCm: number;
   lengthTargetCm: number;
+  seatedBackHemReductionCm: number;
+  trouserBackRiseGainCm: number;
   adaptiveAdjustments: string[];
 } {
   const posture = postureOverride ?? profile.postureMode;
   const asym = Math.max(0, profile.asymmetryOffsetCm);
   const adaptiveAdjustments: string[] = [];
 
+  const torsoLenCm = profile.heightCm * 0.295;
+  const thighLenCm = profile.inseamCm * 0.53;
+
   let shoulderCm = profile.shoulderWidthCm + asym * 0.65;
   const chestCm = profile.chestCm + asym * 0.4;
   let waistCm = profile.waistCm;
   let hipCm = profile.hipCm + asym * 0.5;
-  const sleeveTargetCm = profile.armLengthCm;
+  let sleeveTargetCm = profile.armLengthCm;
   let lengthTargetCm = profile.heightCm * 0.425;
+  let seatedBackHemReductionCm = 0;
+  let trouserBackRiseGainCm = 0;
 
   if (asym >= 0.8) {
     adaptiveAdjustments.push(
@@ -109,12 +116,23 @@ export function computeEffectiveBodyDimensions(
   }
 
   if (posture === 'seated') {
-    shoulderCm += 1.2;
-    waistCm += 2.4;
-    hipCm += 5.2;
-    lengthTargetCm -= 4.5;
+    // Body-proportional wheelchair/seated biomechanics (90° hip flexion + scapular protraction)
+    const hipSpreadCm = Number((profile.hipCm * 0.048 + thighLenCm * 0.015).toFixed(1));
+    const waistExpansionCm = Number((profile.waistCm * 0.032).toFixed(1));
+    const forwardReachCm = Number((profile.shoulderWidthCm * 0.031).toFixed(1));
+    const pushRimClearanceCm = Number((profile.armLengthCm * 0.025).toFixed(1));
+    // Wheelchair outerwear MUST shorten back hem (-4.0 to -6.0 cm) so wearer does not sit on bunched fabric
+    seatedBackHemReductionCm = Number(Math.max(4.0, Math.min(6.0, torsoLenCm * 0.098)).toFixed(1));
+    // Seated trousers require +4.0 to +4.8 cm higher posterior rise for 90° hip flexion
+    trouserBackRiseGainCm = Number((3.8 + thighLenCm * 0.014).toFixed(1));
+
+    shoulderCm += forwardReachCm;
+    waistCm += waistExpansionCm;
+    hipCm += hipSpreadCm;
+    sleeveTargetCm -= pushRimClearanceCm;
+    lengthTargetCm -= seatedBackHemReductionCm;
     adaptiveAdjustments.push(
-      'Seated Kinematics Active: +5.2 cm hip spread, +2.4 cm abdominal ease, +1.2 cm forward-reach shoulder yoke, and -4.5 cm lap-clearance hem.',
+      `Seated Biomechanics (proportional): +${hipSpreadCm} cm hip spread, +${waistExpansionCm} cm seated waist ease, +${forwardReachCm} cm push-rim reach, -${seatedBackHemReductionCm} cm shortened back hem (prevents seat bunching), -${pushRimClearanceCm} cm wrist clearance, +${trouserBackRiseGainCm} cm trouser back rise.`,
     );
   }
 
@@ -126,6 +144,8 @@ export function computeEffectiveBodyDimensions(
     hipCm: Number(hipCm.toFixed(1)),
     sleeveTargetCm: Number(sleeveTargetCm.toFixed(1)),
     lengthTargetCm: Number(lengthTargetCm.toFixed(1)),
+    seatedBackHemReductionCm,
+    trouserBackRiseGainCm,
     adaptiveAdjustments,
   };
 }
@@ -267,61 +287,30 @@ export function evaluateSensoryScore(garment: GarmentSpec, profile: Anthropometr
   return Math.max(30, Math.min(100, Math.round(score)));
 }
 
+const ISO_SIZE_REF: Record<SizeCode, { eu: string; us: string; uk: string; it: string; jp: string; chestCm: number }> = {
+  XXS: { eu: 'EU 32', us: 'US 0', uk: 'UK 4', it: 'IT 36', jp: 'JP 5', chestCm: 76 },
+  XS: { eu: 'EU 34', us: 'US 2', uk: 'UK 6', it: 'IT 38', jp: 'JP 7', chestCm: 80 },
+  S: { eu: 'EU 36', us: 'US 4–6', uk: 'UK 8–10', it: 'IT 40', jp: 'JP 9', chestCm: 84 },
+  M: { eu: 'EU 38', us: 'US 8', uk: 'UK 12', it: 'IT 42', jp: 'JP 11', chestCm: 88 },
+  L: { eu: 'EU 40', us: 'US 10–12', uk: 'UK 14', it: 'IT 44', jp: 'JP 13', chestCm: 94 },
+  XL: { eu: 'EU 42', us: 'US 14', uk: 'UK 16', it: 'IT 46', jp: 'JP 15', chestCm: 100 },
+  XXL: { eu: 'EU 44', us: 'US 16W', uk: 'UK 18', it: 'IT 48', jp: 'JP 17', chestCm: 108 },
+  '3XL': { eu: 'EU 46', us: 'US 18W', uk: 'UK 20', it: 'IT 50', jp: 'JP 19', chestCm: 116 },
+  '4XL': { eu: 'EU 48', us: 'US 20W', uk: 'UK 22', it: 'IT 52', jp: 'JP 21', chestCm: 124 },
+};
+
 export function computeCrossBrandMatrix(
   garment: GarmentSpec,
   recommendedSize: SizeCode,
 ): CrossBrandEquivalent[] {
-  const idx = SIZE_ORDER.indexOf(recommendedSize);
-  const clampSize = (offset: number): SizeCode =>
-    SIZE_ORDER[Math.max(0, Math.min(SIZE_ORDER.length - 1, idx + offset))];
-
-  const euMap: Record<SizeCode, string> = {
-    XXS: 'EU 32 / IT 38',
-    XS: 'EU 34 / IT 40',
-    S: 'EU 36 / IT 42',
-    M: 'EU 38 / IT 44',
-    L: 'EU 40 / IT 46',
-    XL: 'EU 42 / IT 48',
-    XXL: 'EU 44 / IT 50',
-    '3XL': 'EU 46 / IT 52',
-    '4XL': 'EU 48 / IT 54',
-  };
+  const ref = ISO_SIZE_REF[recommendedSize];
+  const easeVsIso = Number((garment.grading[recommendedSize].chestCm - ref.chestCm).toFixed(1));
 
   return [
-    {
-      brand: 'COS',
-      size: clampSize(garment.silhouette === 'oversized' ? -1 : 0),
-      shoulderDeltaCm: 0.6,
-      chestDeltaCm: 1.8,
-      note: 'COS runs +1.8 cm fuller in chest grading.',
-    },
-    {
-      brand: 'Zara Studio',
-      size: clampSize(1),
-      shoulderDeltaCm: -1.1,
-      chestDeltaCm: -3.2,
-      note: 'Zara cuts narrower through shoulder yoke & armhole.',
-    },
-    {
-      brand: 'Uniqlo U',
-      size: recommendedSize,
-      shoulderDeltaCm: 0.4,
-      chestDeltaCm: 1.2,
-      note: 'Closest block match in relaxed architectural ease.',
-    },
-    {
-      brand: 'Maison Margiela',
-      size: euMap[recommendedSize],
-      shoulderDeltaCm: 1.4,
-      chestDeltaCm: 2.5,
-      note: 'Italian tailoring block with dropped shoulder architecture.',
-    },
-    {
-      brand: 'Totême',
-      size: clampSize(garment.silhouette === 'tailored' ? 0 : -1),
-      shoulderDeltaCm: 1.0,
-      chestDeltaCm: 2.2,
-      note: 'Scandinavian elongated sleeve & generous torso ease.',
-    },
+    { brand: 'EN 13402 (EU)', size: ref.eu, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: `EN 13402-3 body interval (ref chest ${ref.chestCm} cm).` },
+    { brand: 'ASTM D5585 (US)', size: ref.us, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'ASTM D5585 / D6960 US Misses & Plus reference grading.' },
+    { brand: 'BS EN 13402 (UK)', size: ref.uk, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'UK BSI EN 13402 equivalent block.' },
+    { brand: 'UNI (IT)', size: ref.it, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'Italian UNI tailoring size designation.' },
+    { brand: 'JIS L 4005 (JP)', size: ref.jp, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'Japanese JIS L 4005 reference. Import any brand CSV for custom house comparison.' },
   ];
 }

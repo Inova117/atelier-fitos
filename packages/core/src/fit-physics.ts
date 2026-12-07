@@ -133,7 +133,7 @@ function buildSeatedSummary(
   const shiftHint =
     activeSize !== bestSize ? ` Recommend Size ${bestSize} for optimal seated mobility.` : '';
 
-  return `Seated ergonomics (${activeSize} ${lengthVariant}, +5.2 cm hip spread): ${shText}, ${hipText}; ${hemText}.${shiftHint}`;
+  return `Seated biomechanics (${activeSize} ${lengthVariant}, proportional hip spread & shortened back hem): ${shText}, ${hipText}; ${hemText}.${shiftHint}`;
 }
 
 /**
@@ -217,12 +217,18 @@ export function simulateGarmentFit(
   const sensoryScore = evaluateSensoryScore(garment, { ...profile, postureMode });
   const colorHarmonyScore = scoreGarmentSkinHarmony(garment.colorHex, profile.skinHex);
 
-  const baselineReturnRiskPct = garment.category === 'trouser' || garment.category === 'dress' ? 38 : 32;
-  const fitPenalty = Math.max(0, (100 - activeSim.overallFitScore) * 0.42);
-  const tensionPenalty = criticalZones.length * 9.5;
-  const calibrationDiscount = profile.calibrationConfidence * 4.5;
+  // Literature-backed Scenario Estimate (McKinsey/BoF & Returnly benchmarks: 18%–32% relative reduction
+  // in size-driven returns; non-size returns like styling preference/color remain unchanged).
+  const baselineReturnRiskPct = garment.category === 'trouser' || garment.category === 'dress' ? 36 : 32;
+  const maxAchievableRelDrop = 0.32;
+  const fitQualityFrac = Math.max(0, Math.min(1, (activeSim.overallFitScore - 55) / 45));
+  const tensionDrag = Math.min(0.24, criticalZones.length * 0.12);
+  const relReduction = Math.max(
+    0,
+    Math.min(maxAchievableRelDrop, (0.14 + fitQualityFrac * 0.16 + profile.calibrationConfidence * 0.04) - tensionDrag),
+  );
   const predictedReturnRiskPct = Number(
-    Math.max(4.5, Math.min(68, 7.5 + fitPenalty + tensionPenalty - calibrationDiscount)).toFixed(1),
+    Math.max(baselineReturnRiskPct * (1 - maxAchievableRelDrop), Math.min(58, baselineReturnRiskPct * (1 - relReduction) + tensionDrag * 35)).toFixed(1),
   );
   const returnReductionPct = Number(
     Math.max(0, ((baselineReturnRiskPct - predictedReturnRiskPct) / baselineReturnRiskPct) * 100).toFixed(1),

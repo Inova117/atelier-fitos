@@ -159,37 +159,48 @@ export function renderTexturedMeshWarp(
     ctx.lineTo(cx, bottomY);
     ctx.stroke();
 
-    // Lapel geometry on blazers/coats
-    if (garment.croquisType === 'blazer' || garment.croquisType === 'coat' || garment.croquisType === 'trench') {
+    // Draw articulated sleeves for all sleeved upper garments (blazers, jackets, shirts, knits, coats)
+    if (garment.croquisType !== 'dress') {
       const chSpan = sampleLR(ch.yNorm * height);
-      ctx.beginPath();
-      ctx.moveTo(cx - (topSpan.r - topSpan.l) * 0.2, topY + 2);
-      ctx.lineTo(cx, ch.yNorm * height + 14);
-      ctx.lineTo(cx + (topSpan.r - topSpan.l) * 0.2, topY + 2);
-      ctx.stroke();
-
-      // Subtle sleeves flanking shoulder/chest
-      const sleeveDrop = wa.yNorm * height + 26;
-      const armW = Math.max(18, (topSpan.r - topSpan.l) * 0.19);
-      ctx.fillStyle = `rgba(${Math.round(baseRgb.r * 0.84)}, ${Math.round(baseRgb.g * 0.84)}, ${Math.round(baseRgb.b * 0.84)}, 0.82)`;
-      // Left sleeve
+      const sleeveDrop = hi.yNorm * height + 10;
+      const armW = Math.max(20, (topSpan.r - topSpan.l) * 0.21);
+      ctx.fillStyle = `rgba(${Math.round(baseRgb.r * 0.86)}, ${Math.round(baseRgb.g * 0.86)}, ${Math.round(baseRgb.b * 0.86)}, 0.84)`;
       ctx.beginPath();
       ctx.moveTo(topSpan.l, topY + 2);
       ctx.lineTo(topSpan.l - armW, sleeveDrop);
-      ctx.lineTo(chSpan.l - 2, sleeveDrop);
+      ctx.lineTo(chSpan.l - 4, sleeveDrop);
       ctx.lineTo(chSpan.l + 2, ch.yNorm * height + 12);
       ctx.closePath();
       ctx.fill();
-      // Right sleeve
+      ctx.stroke();
+
       ctx.beginPath();
       ctx.moveTo(topSpan.r, topY + 2);
       ctx.lineTo(topSpan.r + armW, sleeveDrop);
-      ctx.lineTo(chSpan.r + 2, sleeveDrop);
+      ctx.lineTo(chSpan.r + 4, sleeveDrop);
       ctx.lineTo(chSpan.r - 2, ch.yNorm * height + 12);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+    }
+
+    // Lapel notched geometry on blazers/coats/trench
+    if (garment.croquisType === 'blazer' || garment.croquisType === 'coat' || garment.croquisType === 'trench') {
+      ctx.beginPath();
+      ctx.moveTo(cx - (topSpan.r - topSpan.l) * 0.21, topY + 3);
+      ctx.lineTo(cx, ch.yNorm * height + 18);
+      ctx.lineTo(cx + (topSpan.r - topSpan.l) * 0.21, topY + 3);
+      ctx.stroke();
     }
   }
+
+  // Seam-ease contour callout & transparent Local CV Mode banner
+  ctx.fillStyle = 'rgba(20, 20, 18, 0.78)';
+  ctx.fillRect(8, height - 24, width - 16, 18);
+  ctx.fillStyle = '#F5F2EB';
+  ctx.font = '600 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('LOCAL CV FIT & TENSION OVERLAY · ADD BYOK KEY FOR GENERATIVE VTON', width / 2, height - 12);
 
   ctx.restore();
 }

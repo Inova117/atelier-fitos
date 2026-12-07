@@ -242,6 +242,11 @@ export const api = {
   getMerchantAnalytics: () =>
     request<{ analytics: MerchantAnalytics }>('/api/merchant/analytics'),
 
+  seedSampleMerchantEvents: () =>
+    request<{ inserted: number; sampleData: boolean; analytics: MerchantAnalytics }>('/api/merchant/seed-sample', {
+      method: 'POST',
+    }),
+
   postMerchantEvent: (payload: {
     merchantId?: string;
     sku: string;

@@ -95,7 +95,7 @@ export async function executeVirtualTryOn(req: ClothsyTryOnRequest): Promise<Clo
   const apiKey = (req.apiKeyOverride || process.env.CLOTHSY_API_KEY || '').trim();
   const baseUrl = DEFAULT_BASE_URL.replace(/\/$/, '');
 
-  // Honest, zero-deception fallback when no Clothsy API key is present
+  // Honest, zero-deception local CV mode when no Clothsy API key is present
   if (!apiKey) {
     return {
       engine: 'local-physics-warp',
@@ -104,7 +104,7 @@ export async function executeVirtualTryOn(req: ClothsyTryOnRequest): Promise<Clo
       resultUrl: null,
       elapsedMs: Date.now() - startedAt,
       message:
-        'CLOTHSY_API_KEY not configured on server. Running transparent Local Geometric Drape & Anatomical Strain Heatmap. Add CLOTHSY_API_KEY in .env or BYOK drawer to invoke live Clothsy AI photoreal VTON.',
+        'Anatomical Fit & Tension Heatmap Overlay (Local CV Mode — Add BYOK Key for Generative Photo Try-On). No generative try-on or return-savings event was logged.',
       apiContractPreview: {
         endpoint: `POST ${baseUrl}/tryons`,
         payload: {

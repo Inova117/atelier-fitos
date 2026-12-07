@@ -138,17 +138,25 @@ describe('ATELIER // FITOS Server API & SQLite Integration', () => {
         eventType: 'size_applied',
         recommendedSize: 'M',
         fitScore: 95,
-        returnRiskDropPct: 24.5,
-        co2AvoidedKg: 1.18,
-        marginSavedEur: 6.0,
+        returnRiskDropPct: 8.6,
+        co2AvoidedKg: 0.073,
+        marginSavedEur: 1.59,
       }),
     });
     expect(evtRes.status).toBe(201);
 
+    // Starts clean (0 pre-seeded fake events) + no-key tryon did NOT log fake tryon_completed -> exactly 1 event
     const analyticsRes = await app.request('/api/merchant/analytics');
     const analyticsData = await analyticsRes.json();
-    expect(analyticsData.analytics.totalEvents).toBeGreaterThanOrEqual(4);
-    expect(analyticsData.analytics.totalCo2AvoidedKg).toBeGreaterThan(3);
+    expect(analyticsData.analytics.totalEvents).toBe(1);
+    expect(analyticsData.analytics.totalCo2AvoidedKg).toBeCloseTo(0.073, 2);
+
+    // Explicit labeled sample session endpoint works on demand
+    const sampleRes = await app.request('/api/merchant/seed-sample', { method: 'POST' });
+    expect(sampleRes.status).toBe(201);
+    const sampleData = await sampleRes.json();
+    expect(sampleData.sampleData).toBe(true);
+    expect(sampleData.analytics.totalEvents).toBe(4);
   });
 
   it('POST /api/catalog/import parses CSV tech-pack, persists to SQLite, runs fit physics, and deletes cleanly', async () => {
@@ -296,6 +304,6 @@ describe('ATELIER // FITOS Server API & SQLite Integration', () => {
     });
     expect(roiRes.status).toBe(200);
     const roiData = await roiRes.json();
-    expect(roiData.roi.annualMarginSavedEur).toBeGreaterThan(500000);
+    expect(roiData.roi.annualMarginSavedEur).toBeGreaterThan(300000);
   });
 });

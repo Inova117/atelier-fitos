@@ -76,13 +76,19 @@ export function MerchantSdkStudio({ catalog, selectedGarment, onSelectGarment }:
       sku: selectedGarment.sku,
       eventType: 'checkout_protected',
       recommendedSize: pdpSize,
-      fitScore: 94,
-      returnRiskDropPct: 24.8,
-      co2AvoidedKg: 1.19,
-      marginSavedEur: 6.08,
+      fitScore: 92,
+      returnRiskDropPct: 8.6,
+      co2AvoidedKg: 0.073,
+      marginSavedEur: 1.59,
     });
-    setLastSdkEvent(`Order recorded in SQLite: ${selectedGarment.sku} Size ${pdpSize} protected against bracketed return.`);
+    setLastSdkEvent(`Order recorded in SQLite: ${selectedGarment.sku} Size ${pdpSize} protected (0.073 kg logistics CO₂e scenario est.).`);
     await refreshAnalytics();
+  };
+
+  const handleLoadSampleSession = async () => {
+    const res = await api.seedSampleMerchantEvents();
+    setAnalytics(res.analytics);
+    setLastSdkEvent(`Loaded ${res.inserted} labeled sample merchant events for demonstration.`);
   };
 
   const embedSnippet = `<!-- 1. Include ATELIER // FITOS Shadow DOM SDK (11.2 KB) -->
@@ -120,10 +126,10 @@ export function MerchantSdkStudio({ catalog, selectedGarment, onSelectGarment }:
         <div className="kpi-cell">
           <div className="kicker">AVG VERIFIED FIT SCORE</div>
           <div className="kpi-value" style={{ color: 'var(--strain-optimal)' }}>
-            {analytics?.averageFitScore ?? 94}/100
+            {(analytics?.totalEvents ?? 0) > 0 ? `${analytics?.averageFitScore ?? 0}/100` : '—'}
           </div>
           <div className="font-mono" style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
-            ZERO-BRACKETING CONFIDENCE
+            {(analytics?.totalEvents ?? 0) > 0 ? 'LIVE SESSION AVERAGE' : 'AWAITING FIRST SDK EVENT'}
           </div>
         </div>
         <div className="kpi-cell">
@@ -284,7 +290,7 @@ export function MerchantSdkStudio({ catalog, selectedGarment, onSelectGarment }:
           </div>
         </section>
 
-        <MerchantRoiPanel analytics={analytics} />
+        <MerchantRoiPanel analytics={analytics} onLoadSampleSession={() => void handleLoadSampleSession()} />
       </div>
     </div>
   );
