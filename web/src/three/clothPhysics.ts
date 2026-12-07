@@ -159,9 +159,11 @@ export function buildXpbdGarmentHandle(params: {
   group.add(clothMesh);
 
   // Sculpted 3D tailored lapels, collar stand/fall, welt pockets, horn buttons & trouser waistband
+  // directly derived from solver.blueprint drafted 2D lapelContour & collar piece dimensions!
   const details = buildTailoredCoutureDetails({
     garment,
     simulation,
+    blueprint: solver.blueprint,
     metrics,
     renderMode: params.renderMode,
     normalMap: pbr.normalMap,

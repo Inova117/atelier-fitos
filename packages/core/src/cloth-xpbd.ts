@@ -8,6 +8,7 @@ import {
   type ClothTopologyKind,
   type XpbdConstraint,
 } from './cloth-panels.js';
+import type { PatternBlueprint } from './pattern-geometry.js';
 import type { AnthropometricProfile, FitSimulationResult, GarmentSpec } from './types.js';
 
 export type { BodySdfSample, BodySdfSampler, CapsuleSdf, ClothTopologyKind, XpbdConstraint };
@@ -15,6 +16,8 @@ export type { BodySdfSample, BodySdfSampler, CapsuleSdf, ClothTopologyKind, Xpbd
 export interface XpbdTelemetry {
   stepCount: number;
   topology: ClothTopologyKind;
+  patternDriven: boolean;
+  patternPieceIds: string[];
   panelCount: number;
   seamConstraintCount: number;
   selfCollisionCount: number;
@@ -51,6 +54,9 @@ export class XpbdClothSolver {
   public readonly radialSegs: number;
   public readonly heightSegs: number;
   public readonly topology: ClothTopologyKind;
+  public readonly patternDriven: boolean;
+  public readonly blueprint: PatternBlueprint;
+  public readonly patternPieceIds: string[];
   public readonly panelCount: number;
   public readonly seamConstraintCount: number;
   public readonly vertexCount: number;
@@ -73,6 +79,7 @@ export class XpbdClothSolver {
   private readonly skinOffsetM = 0.0065;
   private readonly airDragPerSubstep = 0.945;
   private readonly spatialGrid = new Map<number, number[]>();
+  private readonly stitchedSeamPairs = new Set<number>();
 
   private stepCount = 0;
   private impulsePhase = 0;
@@ -99,6 +106,9 @@ export class XpbdClothSolver {
     });
 
     this.topology = built.topology;
+    this.patternDriven = built.patternDriven;
+    this.blueprint = built.blueprint;
+    this.patternPieceIds = built.patternPieceIds;
     this.panelCount = built.panelCount;
     this.seamConstraintCount = built.seamConstraintCount;
     this.vertexCount = built.vertexCount;
@@ -114,6 +124,11 @@ export class XpbdClothSolver {
     this.capsules = built.capsules;
     this.useTorsoSdf = built.useTorsoSdfForVertex;
     this.lambdas = new Float32Array(this.constraints.length);
+    for (const c of this.constraints) {
+      if (c.kind === 'seam') {
+        this.stitchedSeamPairs.add(Math.min(c.i, c.j) * 65536 + Math.max(c.i, c.j));
+      }
+    }
   }
 
   public reset(): void {
@@ -183,8 +198,8 @@ export class XpbdClothSolver {
         const i3 = i * 3;
         for (let b = a + 1; b < len; b++) {
           const j = bucket[b];
-          // Skip immediately adjacent mesh neighbors along the same panel strip
           if (Math.abs(i - j) <= 2) continue;
+          if (this.stitchedSeamPairs.has(Math.min(i, j) * 65536 + Math.max(i, j))) continue;
           const j3 = j * 3;
           const dx = this.positions[i3] - this.positions[j3];
           const dy = this.positions[i3 + 1] - this.positions[j3 + 1];
@@ -363,6 +378,8 @@ export class XpbdClothSolver {
     return {
       stepCount: this.stepCount,
       topology: this.topology,
+      patternDriven: this.patternDriven,
+      patternPieceIds: this.patternPieceIds,
       panelCount: this.panelCount,
       seamConstraintCount: this.seamConstraintCount,
       selfCollisionCount: this.lastSelfCollisions,

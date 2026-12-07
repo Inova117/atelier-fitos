@@ -1,23 +1,25 @@
 import * as THREE from 'three';
-import type { FitSimulationResult, GarmentSpec } from '@atelier/core';
+import type { FitSimulationResult, GarmentSpec, PatternBlueprint } from '@atelier/core';
 import type { ViewportRenderMode } from './garmentMesh';
 import type { GpuResourceTracker, StockmanMetrics } from './stockmanGeometry';
 
 /**
- * Builds crisp 3D haute-couture architectural tailoring details bound to the garment's
- * exact anthropometric metrics: folded notched lapels with roll-line catchlight, structured
- * collar stand & fall, jetted welt pockets, sculpted horn buttons, and trouser waistband/pleats.
+ * Builds crisp 3D haute-couture architectural tailoring details derived directly from
+ * the drafted PatternBlueprint (`front-bodice.lapelContour` & `top-collar` dimensions):
+ * folded notched lapels with roll-line catchlight, collar stand & fall, welt pockets,
+ * sculpted horn buttons, and trouser waistband.
  */
 export function buildTailoredCoutureDetails(params: {
   garment: GarmentSpec;
   simulation: FitSimulationResult | null;
+  blueprint: PatternBlueprint;
   metrics: StockmanMetrics;
   renderMode: ViewportRenderMode;
   normalMap: THREE.Texture;
   roughnessMap: THREE.Texture;
   tracker: GpuResourceTracker;
 }): { group: THREE.Group; materials: THREE.MeshPhysicalMaterial[] } {
-  const { garment, simulation, metrics, renderMode, normalMap, roughnessMap, tracker } = params;
+  const { garment, simulation, blueprint, metrics, renderMode, normalMap, roughnessMap, tracker } = params;
   const { formBottomY, torsoH, chestAxes, waistAxes, hipAxes, brassMat } = metrics;
 
   const group = new THREE.Group();
@@ -124,10 +126,12 @@ export function buildTailoredCoutureDetails(params: {
   const waistY = formBottomY + torsoH * 0.45;
 
   if (isTailoredLapel) {
-    // 1. Structured 3D Collar Stand & Folded Fall wrapping cleanly around the Stockman neck
-    const neckR = 0.072;
+    // 1. Structured 3D Collar Stand & Folded Fall sized directly from drafted top-collar piece
+    const collarPiece = blueprint.pieces.find((p) => p.id === 'top-collar');
+    const collarFallH = collarPiece ? Math.max(0.036, Math.min(0.054, (collarPiece.heightCm - 3.0) / 100)) : 0.044;
+    const neckR = collarPiece ? Math.max(0.066, Math.min(0.084, (collarPiece.widthCm / 100) / 2.9)) : 0.072;
     const collarStand = new THREE.Mesh(
-      trackGeom(new THREE.CylinderGeometry(neckR * 1.04, neckR * 1.18, 0.036, 40, 1, true, -Math.PI * 0.72, Math.PI * 1.44)),
+      trackGeom(new THREE.CylinderGeometry(neckR * 1.04, neckR * 1.18, 0.032, 40, 1, true, -Math.PI * 0.72, Math.PI * 1.44)),
       lapelMat,
     );
     collarStand.rotation.y = Math.PI;
@@ -136,7 +140,7 @@ export function buildTailoredCoutureDetails(params: {
     group.add(collarStand);
 
     const collarFall = new THREE.Mesh(
-      trackGeom(new THREE.CylinderGeometry(neckR * 1.08, neckR * 1.38, 0.044, 40, 1, true, -Math.PI * 0.7, Math.PI * 1.4)),
+      trackGeom(new THREE.CylinderGeometry(neckR * 1.08, neckR * 1.36, collarFallH, 40, 1, true, -Math.PI * 0.7, Math.PI * 1.4)),
       lapelMat,
     );
     collarFall.rotation.y = Math.PI;
@@ -144,44 +148,52 @@ export function buildTailoredCoutureDetails(params: {
     collarFall.castShadow = true;
     group.add(collarFall);
 
-    // 2. Sculpted Left & Right Folded Notched Lapel Flaps (real 2D lapel polygon extruded to 3.5 mm wool thickness!)
+    // 2. Sculpted Left & Right Folded Notched Lapels derived directly from front-bodice.lapelContour!
+    const frontPiece = blueprint.pieces.find((p) => p.id === 'front-bodice');
+    const draftedLapel = frontPiece?.lapelContour;
+    const lapelHeightM = draftedLapel && draftedLapel.length >= 6
+      ? Math.max(0.16, Math.min(0.24, (draftedLapel[0].y - draftedLapel[4].y) / 100 * 0.62))
+      : 0.21;
+    const lapelWidthM = draftedLapel && draftedLapel.length >= 6
+      ? Math.max(0.056, Math.min(0.082, (draftedLapel[4].x - draftedLapel[0].x) / 100 * 0.72))
+      : 0.068;
+
     for (const side of [-1, 1]) {
       const shape = new THREE.Shape();
-      // Local 2D coordinates: x outward from center-front, y upward from waist break button
+      // Folded 2D lapel polygon scaled directly from the drafted front-bodice lapel dimensions
       shape.moveTo(0.0, 0.0); // Break button point
-      shape.lineTo(side * 0.068, 0.145); // Outer lapel peak
-      shape.lineTo(side * 0.042, 0.158); // Notch inner step
-      shape.lineTo(side * 0.058, 0.184); // Collar-gorge meeting tip
-      shape.lineTo(side * 0.036, 0.215); // Neck shoulder gorge
-      shape.lineTo(side * 0.014, 0.12); // Inner roll line curve
+      shape.lineTo(side * lapelWidthM, lapelHeightM * 0.68); // Outer lapel peak
+      shape.lineTo(side * (lapelWidthM * 0.62), lapelHeightM * 0.75); // Notch inner step
+      shape.lineTo(side * (lapelWidthM * 0.85), lapelHeightM * 0.87); // Collar-gorge meeting tip
+      shape.lineTo(side * (lapelWidthM * 0.52), lapelHeightM); // Neck shoulder gorge
+      shape.lineTo(side * (lapelWidthM * 0.2), lapelHeightM * 0.56); // Inner roll line curve
       shape.closePath();
 
       const lapelGeom = trackGeom(
         new THREE.ExtrudeGeometry(shape, {
-          depth: 0.0055,
+          depth: 0.0052,
           bevelEnabled: true,
-          bevelThickness: 0.0022,
-          bevelSize: 0.002,
+          bevelThickness: 0.002,
+          bevelSize: 0.0018,
           bevelSegments: 2,
         }),
       );
       const lapelMesh = new THREE.Mesh(lapelGeom, lapelMat);
-      lapelMesh.position.set(side * 0.004, waistY + 0.055, chestZ - 0.012);
-      // Natural couture lapel roll angle folding cleanly across the upper chest curve
+      lapelMesh.position.set(side * 0.004, waistY + 0.055, chestZ - 0.014);
       lapelMesh.rotation.y = side * 0.34;
       lapelMesh.rotation.x = -0.14;
       lapelMesh.castShadow = true;
       group.add(lapelMesh);
 
-      // Subtle pick-stitched lapel edge highlight so notched silhouette is unmistakable in any lighting
+      // Subtle pick-stitched lapel edge highlight following the exact notched profile
       const edgeCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.005, waistY + 0.056, chestZ - 0.004),
-        new THREE.Vector3(side * 0.066, waistY + 0.195, chestZ - 0.024),
-        new THREE.Vector3(side * 0.044, waistY + 0.208, chestZ - 0.022),
-        new THREE.Vector3(side * 0.058, waistY + 0.232, chestZ - 0.03),
+        new THREE.Vector3(side * 0.005, waistY + 0.056, chestZ - 0.006),
+        new THREE.Vector3(side * (lapelWidthM * 0.96), waistY + 0.056 + lapelHeightM * 0.66, chestZ - 0.024),
+        new THREE.Vector3(side * (lapelWidthM * 0.64), waistY + 0.056 + lapelHeightM * 0.73, chestZ - 0.022),
+        new THREE.Vector3(side * (lapelWidthM * 0.84), waistY + 0.056 + lapelHeightM * 0.85, chestZ - 0.03),
       ]);
       const edgeLine = new THREE.Mesh(
-        trackGeom(new THREE.TubeGeometry(edgeCurve, 24, 0.0022, 8, false)),
+        trackGeom(new THREE.TubeGeometry(edgeCurve, 24, 0.002, 8, false)),
         pipingMat,
       );
       group.add(edgeLine);
