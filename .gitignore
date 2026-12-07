@@ -2,6 +2,7 @@ node_modules/
 dist/
 data/*
 !data/fit-validation-1000.json
+!data/ansur2-real-sample.json
 .env
 *.db
 *.db-shm

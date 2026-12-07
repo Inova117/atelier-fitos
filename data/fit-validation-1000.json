@@ -1,84 +1,107 @@
 {
-  "studyTitle": "ATELIER // FITOS — 1,000-Profile ANSUR-II Anthropometric & XPBD Cloth Validation Study",
-  "generatedAt": "2026-12-07T18:52:10.638Z",
-  "deterministicSeed": 20260418,
-  "elapsedMs": 4971,
+  "studyTitle": "ATELIER // FITOS — Real US Army ANSUR-II (Gordon et al. 2014) Anthropometric, CAD & XPBD Validation Study",
+  "generatedAt": "2026-12-07T20:14:58.373Z",
+  "elapsedMs": 4414,
+  "datasetProvenance": {
+    "source": "US Army ANSUR-II Public Release (Gordon et al., 2014 — NATICK/TR-15/007)",
+    "sourceUrls": {
+      "female": "https://raw.githubusercontent.com/senihberkay/US-Army-ANSUR-II/master/ANSUR%20II%20FEMALE%20Public.csv",
+      "male": "https://raw.githubusercontent.com/senihberkay/US-Army-ANSUR-II/master/ANSUR%20II%20MALE%20Public.csv"
+    },
+    "sha256": {
+      "femaleCsv": "ed7e800aa97a4d42f8286b988be2fe1883a2e789588169db959864b707d1757a",
+      "maleCsv": "623c231ca86422b2995d1b81aae6c9bbbaa106af17a68440a72d681c2cd05e7d"
+    },
+    "realSubjectCount": 1000,
+    "femaleCount": 500,
+    "maleCount": 500
+  },
   "cohort": {
     "profileCount": 1000,
     "catalogSkus": 8,
     "totalFitEvaluations": 8000,
-    "seatedAdaptiveProfiles": 250,
-    "significantAsymmetryProfiles": 201,
+    "seatedPostureSubcohort": 250,
     "heightRangeCm": [
-      148,
-      197.5
+      143.9,
+      196.6
     ],
     "chestRangeCm": [
-      76,
-      142
+      72.6,
+      133.6
     ],
     "hipRangeCm": [
-      82,
-      150
+      83.3,
+      130.6
     ]
   },
   "fitScoreDistribution": {
-    "mean": 87.11,
-    "p05": 72,
+    "mean": 87.38,
+    "p05": 77,
     "p25": 84,
     "medianP50": 89,
     "p75": 92,
-    "p95": 96
+    "p95": 95
   },
   "sizeHistogram": {
-    "XXS": 587,
-    "XS": 759,
-    "S": 930,
-    "M": 1089,
-    "L": 1038,
-    "XL": 1132,
-    "XXL": 969,
-    "3XL": 712,
-    "4XL": 784
+    "XXS": 89,
+    "XS": 386,
+    "S": 933,
+    "M": 1401,
+    "L": 1658,
+    "XL": 1636,
+    "XXL": 987,
+    "3XL": 520,
+    "4XL": 390
   },
-  "biomechanicalEdgeCases": {
-    "standingToSeatedSizeShiftRatePct": 34.95,
-    "criticalTensionRatePct": 14.25,
-    "bespokeMtmAdvisoryRatePct": 15.06
+  "biomechanicalFindings": {
+    "standingToSeatedSizeShiftRatePct": 34.38,
+    "criticalTensionRatePct": 8.26
   },
-  "sustainabilityAndReturnSensitivity": {
-    "meanReturnRiskReductionPct": 69.79,
-    "meanCo2AvoidedKgPerOrder": 1.12,
-    "meanWaterSavedLitersPerOrder": 628.6,
-    "projectedCo2SavedPer100kOrdersTons": 111.9
+  "scenarioEstimates": {
+    "disclaimer": "Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.",
+    "meanRelativeReturnReductionPct": 27.3,
+    "co2KgPerAvoidedReturn": 0.85,
+    "meanCo2AvoidedKgPerOrder": 0.076,
+    "projectedCo2SavedPer100kOrdersTons": 7.6
+  },
+  "tailoringAndAamaCadInvariants": {
+    "sizesChecked": "9/9 (XXS–4XL)",
+    "sleeveCapEaseRangeCm": [
+      3.39,
+      3.4
+    ],
+    "targetTailoringCapEaseBandCm": [
+      2.5,
+      4.5
+    ],
+    "aamaDxfStandard": "AAMA / ASTM D6673 (AC1009 mm, Layers 1/4/7/8/13/14/15)"
   },
   "xpbdClothBenchmark": {
     "totalDropsSimulated": 120,
-    "substepsPerDrop": 100,
+    "substepsPerDrop": 80,
     "numericalStabilityPct": 100,
-    "meanMaxStrainPct": 5.31,
-    "p95MaxStrainPct": 14.93,
-    "patternBlocksVerified": "120/120",
+    "meanMaxStrainPct": 5.78,
+    "p95MaxStrainPct": 9.81,
     "byConstruction": {
       "structured-tailoring": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 3.92
+        "meanMaxStrainPct": 5.8
       },
       "technical-stretch": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 3.59
+        "meanMaxStrainPct": 5.4
       },
       "woven": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 6.05
+        "meanMaxStrainPct": 6.74
       },
       "bias-cut": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 7.67
+        "meanMaxStrainPct": 5.17
       }
     }
   },
@@ -89,9 +112,9 @@
       "category": "outerwear",
       "construction": "structured-tailoring",
       "gsm": 340,
-      "meanFitScore": 89.16,
-      "criticalTensionRatePct": 7.6,
-      "meanReturnReductionPct": 73.4
+      "meanFitScore": 88.69,
+      "criticalTensionRatePct": 1.8,
+      "meanReturnReductionScenarioPct": 29.3
     },
     {
       "sku": "ATL-002",
@@ -99,9 +122,9 @@
       "category": "adaptive",
       "construction": "technical-stretch",
       "gsm": 265,
-      "meanFitScore": 91.52,
-      "criticalTensionRatePct": 0.7,
-      "meanReturnReductionPct": 78.45
+      "meanFitScore": 90.54,
+      "criticalTensionRatePct": 0,
+      "meanReturnReductionScenarioPct": 30.4
     },
     {
       "sku": "ATL-003",
@@ -109,9 +132,9 @@
       "category": "top",
       "construction": "woven",
       "gsm": 135,
-      "meanFitScore": 82.02,
-      "criticalTensionRatePct": 39.3,
-      "meanReturnReductionPct": 54.39
+      "meanFitScore": 84.78,
+      "criticalTensionRatePct": 22.9,
+      "meanReturnReductionScenarioPct": 22.7
     },
     {
       "sku": "ATL-004",
@@ -119,9 +142,9 @@
       "category": "dress",
       "construction": "bias-cut",
       "gsm": 130,
-      "meanFitScore": 81,
-      "criticalTensionRatePct": 48.6,
-      "meanReturnReductionPct": 54.31
+      "meanFitScore": 83,
+      "criticalTensionRatePct": 37.4,
+      "meanReturnReductionScenarioPct": 18.9
     },
     {
       "sku": "ATL-005",
@@ -129,9 +152,9 @@
       "category": "trouser",
       "construction": "woven",
       "gsm": 275,
-      "meanFitScore": 84.25,
-      "criticalTensionRatePct": 7,
-      "meanReturnReductionPct": 72.24
+      "meanFitScore": 82.79,
+      "criticalTensionRatePct": 2.5,
+      "meanReturnReductionScenarioPct": 27.2
     },
     {
       "sku": "ATL-006",
@@ -139,9 +162,9 @@
       "category": "knitwear",
       "construction": "knit",
       "gsm": 210,
-      "meanFitScore": 87.06,
-      "criticalTensionRatePct": 9.2,
-      "meanReturnReductionPct": 70.23
+      "meanFitScore": 88.7,
+      "criticalTensionRatePct": 1.1,
+      "meanReturnReductionScenarioPct": 29.5
     },
     {
       "sku": "ATL-007",
@@ -149,9 +172,9 @@
       "category": "outerwear",
       "construction": "woven",
       "gsm": 310,
-      "meanFitScore": 91.67,
-      "criticalTensionRatePct": 0.3,
-      "meanReturnReductionPct": 78.76
+      "meanFitScore": 91.07,
+      "criticalTensionRatePct": 0,
+      "meanReturnReductionScenarioPct": 30.6
     },
     {
       "sku": "ATL-008",
@@ -159,239 +182,9 @@
       "category": "outerwear",
       "construction": "structured-tailoring",
       "gsm": 490,
-      "meanFitScore": 90.2,
-      "criticalTensionRatePct": 1.3,
-      "meanReturnReductionPct": 76.56
-    }
-  ],
-  "sampleCohortProfiles": [
-    {
-      "id": "ansur-0001",
-      "name": "ANSUR-II Subject #1",
-      "heightCm": 152.7,
-      "shoulderWidthCm": 41.8,
-      "chestCm": 109.5,
-      "waistCm": 91.7,
-      "hipCm": 114.6,
-      "inseamCm": 70,
-      "armLengthCm": 52,
-      "asymmetryOffsetCm": 0,
-      "postureMode": "seated",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "high",
-      "skinHex": "#F2D6C3",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0002",
-      "name": "ANSUR-II Subject #2",
-      "heightCm": 176,
-      "shoulderWidthCm": 43.4,
-      "chestCm": 96.7,
-      "waistCm": 90.6,
-      "hipCm": 87,
-      "inseamCm": 81,
-      "armLengthCm": 61.6,
-      "asymmetryOffsetCm": 0.6,
-      "postureMode": "standing",
-      "fitPreference": "tailored",
-      "sensorySensitivity": "standard",
-      "skinHex": "#DFB699",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0003",
-      "name": "ANSUR-II Subject #3",
-      "heightCm": 171,
-      "shoulderWidthCm": 36.6,
-      "chestCm": 76,
-      "waistCm": 58,
-      "hipCm": 82,
-      "inseamCm": 75.7,
-      "armLengthCm": 61.7,
-      "asymmetryOffsetCm": 0.6,
-      "postureMode": "standing",
-      "fitPreference": "relaxed",
-      "sensorySensitivity": "standard",
-      "skinHex": "#C6997B",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0004",
-      "name": "ANSUR-II Subject #4",
-      "heightCm": 174.6,
-      "shoulderWidthCm": 47.3,
-      "chestCm": 119.4,
-      "waistCm": 117.9,
-      "hipCm": 120.4,
-      "inseamCm": 78.9,
-      "armLengthCm": 63.5,
-      "asymmetryOffsetCm": 1.7,
-      "postureMode": "standing",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "standard",
-      "skinHex": "#A67858",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0005",
-      "name": "ANSUR-II Subject #5",
-      "heightCm": 179.5,
-      "shoulderWidthCm": 48.9,
-      "chestCm": 123.5,
-      "waistCm": 116.3,
-      "hipCm": 136.2,
-      "inseamCm": 82.4,
-      "armLengthCm": 61.4,
-      "asymmetryOffsetCm": 1.4,
-      "postureMode": "seated",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "standard",
-      "skinHex": "#7D543B",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0006",
-      "name": "ANSUR-II Subject #6",
-      "heightCm": 155.6,
-      "shoulderWidthCm": 39.5,
-      "chestCm": 94.5,
-      "waistCm": 100.5,
-      "hipCm": 99.5,
-      "inseamCm": 67.6,
-      "armLengthCm": 55,
-      "asymmetryOffsetCm": 0.2,
-      "postureMode": "standing",
-      "fitPreference": "tailored",
-      "sensorySensitivity": "high",
-      "skinHex": "#543827",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0007",
-      "name": "ANSUR-II Subject #7",
-      "heightCm": 166.3,
-      "shoulderWidthCm": 42.1,
-      "chestCm": 98.7,
-      "waistCm": 93.9,
-      "hipCm": 99.7,
-      "inseamCm": 76.4,
-      "armLengthCm": 55.6,
-      "asymmetryOffsetCm": 0.3,
-      "postureMode": "standing",
-      "fitPreference": "relaxed",
-      "sensorySensitivity": "standard",
-      "skinHex": "#F2D6C3",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0008",
-      "name": "ANSUR-II Subject #8",
-      "heightCm": 179.5,
-      "shoulderWidthCm": 46.5,
-      "chestCm": 118,
-      "waistCm": 104.6,
-      "hipCm": 126.6,
-      "inseamCm": 82.4,
-      "armLengthCm": 63.4,
-      "asymmetryOffsetCm": 1.4,
-      "postureMode": "standing",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "standard",
-      "skinHex": "#DFB699",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0009",
-      "name": "ANSUR-II Subject #9",
-      "heightCm": 177.7,
-      "shoulderWidthCm": 46,
-      "chestCm": 109.6,
-      "waistCm": 102.6,
-      "hipCm": 113.7,
-      "inseamCm": 84.5,
-      "armLengthCm": 59.9,
-      "asymmetryOffsetCm": 0,
-      "postureMode": "seated",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "standard",
-      "skinHex": "#C6997B",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0010",
-      "name": "ANSUR-II Subject #10",
-      "heightCm": 162,
-      "shoulderWidthCm": 42.1,
-      "chestCm": 111.4,
-      "waistCm": 97.1,
-      "hipCm": 125.8,
-      "inseamCm": 70,
-      "armLengthCm": 57.8,
-      "asymmetryOffsetCm": 0.5,
-      "postureMode": "standing",
-      "fitPreference": "tailored",
-      "sensorySensitivity": "standard",
-      "skinHex": "#A67858",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0011",
-      "name": "ANSUR-II Subject #11",
-      "heightCm": 159.7,
-      "shoulderWidthCm": 38,
-      "chestCm": 91.5,
-      "waistCm": 72.2,
-      "hipCm": 104.7,
-      "inseamCm": 71.6,
-      "armLengthCm": 53.7,
-      "asymmetryOffsetCm": 0.5,
-      "postureMode": "standing",
-      "fitPreference": "relaxed",
-      "sensorySensitivity": "high",
-      "skinHex": "#7D543B",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
-    },
-    {
-      "id": "ansur-0012",
-      "name": "ANSUR-II Subject #12",
-      "heightCm": 187.6,
-      "shoulderWidthCm": 44.1,
-      "chestCm": 89.9,
-      "waistCm": 84.4,
-      "hipCm": 85.3,
-      "inseamCm": 86.4,
-      "armLengthCm": 61.9,
-      "asymmetryOffsetCm": 0.7,
-      "postureMode": "standing",
-      "fitPreference": "balanced",
-      "sensorySensitivity": "standard",
-      "skinHex": "#543827",
-      "source": "hybrid",
-      "calibrationConfidence": 0.94,
-      "updatedAt": "2026-04-18T00:00:00.000Z"
+      "meanFitScore": 89.49,
+      "criticalTensionRatePct": 0.4,
+      "meanReturnReductionScenarioPct": 30
     }
   ]
 }
