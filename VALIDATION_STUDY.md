@@ -1,6 +1,6 @@
 # ATELIER // FITOS — 1,000-Profile ANSUR-II Anthropometric & XPBD Validation Study
 
-> **Reproducible Benchmark** — Run `npm run validate:fit` (deterministic seed `20260418`, executed in `5216 ms`).
+> **Reproducible Benchmark** — Run `npm run validate:fit` (deterministic seed `20260418`, executed in `4971 ms`).
 > Raw machine-readable output: [`data/fit-validation-1000.json`](./data/fit-validation-1000.json).
 
 ## 1. Cohort Design (ANSUR-II Calibrated Inclusive Population)

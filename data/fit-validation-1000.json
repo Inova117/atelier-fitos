@@ -1,8 +1,8 @@
 {
   "studyTitle": "ATELIER // FITOS — 1,000-Profile ANSUR-II Anthropometric & XPBD Cloth Validation Study",
-  "generatedAt": "2026-12-06T10:56:20.755Z",
+  "generatedAt": "2026-12-07T18:52:10.638Z",
   "deterministicSeed": 20260418,
-  "elapsedMs": 5216,
+  "elapsedMs": 4971,
   "cohort": {
     "profileCount": 1000,
     "catalogSkus": 8,

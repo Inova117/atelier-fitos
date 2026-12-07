@@ -1,0 +1,31 @@
+# Render Blueprint 1-Click Deployment Manifest — ATELIER // FITOS
+# Deploy: Connect repo on https://dashboard.render.com/blueprints
+
+services:
+  - type: web
+    name: atelier-fitos
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: atelier-sqlite-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "8787"
+      - key: ATELIER_DB_PATH
+        value: /app/data/atelier-fitos.db
+      - key: ATELIER_AI_RPM
+        value: "30"
+      - key: ATELIER_WRITE_RPM
+        value: "120"
+      - key: CLOTHSY_API_KEY
+        sync: false

@@ -1,0 +1,39 @@
+# Fly.io 1-Click Deployment Manifest — ATELIER // FITOS
+# Deploy: fly launch --copy-config --no-deploy && fly volumes create atelier_data --size 1 && fly deploy
+
+app = "atelier-fitos"
+primary_region = "cdg" # Paris flagship atelier region
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "8787"
+  ATELIER_DB_PATH = "/app/data/atelier-fitos.db"
+  ATELIER_AI_RPM = "30"
+  ATELIER_WRITE_RPM = "120"
+
+[mounts]
+  source = "atelier_data"
+  destination = "/app/data"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "20s"
+    timeout = "4s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
