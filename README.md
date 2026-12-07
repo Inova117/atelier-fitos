@@ -15,9 +15,9 @@
 | :---: | :---: |
 | ![Pattern CAD DXF Verified](docs/screenshots/03-pattern-cad-dxf-verified.png) | ![Seated Adaptive Biomechanics](docs/screenshots/05-seated-adaptive-biomechanics.png) |
 
-| Clean 11 KB Shadow-DOM Commerce SDK (`XXS–4XL`) & Scenario ROI |
-| :---: |
-| ![Merchant SDK & ROI](docs/screenshots/04-merchant-sdk-roi.png) |
+| Clean 11 KB Shadow-DOM Commerce SDK (`XXS–4XL`) & Scenario ROI | Seated Trouser Biomechanics (`+4.4 cm` CB Rise, Sealed Crotch) |
+| :---: | :---: |
+| ![Merchant SDK & ROI](docs/screenshots/04-merchant-sdk-roi.png) | ![Seated Trouser Biomechanics](docs/screenshots/06-seated-trouser-biomechanics.png) |
 
 ---
 
@@ -37,19 +37,19 @@ Generative Virtual Try-On (VTON) models optimize for **photographic plausibility
 2. **Realistic Tailoring Blocks + True Two-Piece Sleeve + AAMA / ASTM D6673 `BLOCKS` + `INSERT` DXF (`pattern-blocks.ts`, `pattern-pieces-aux.ts`, `pattern-pieces-couture.ts`, `pattern-export.ts`, `dxf-validator.ts`)**
    - **7 Tailored Outerwear Blocks:** `Front Bodice + Lapel`, `Back Bodice`, `Front Facing (Fused Interlining)`, asymmetric `Top Sleeve (2-PC)` + `Under Sleeve (2-PC)` with aligned pitch notches, `Top Collar`, and `Under Collar (45° Bias)`.
    - **4 Tailored Trouser Blocks:** `Front Trouser (2 Real Pleats: 2 × 1.75 cm)`, `Back Trouser` (seated back rise added strictly at CB waist sloping to 0 at side seam), `Contoured Waistband` (matching stitched waist circumference), and `Fly Shield (J-Fly)`.
-   - **Organic Size M Proportions, 8.2 cm Lapel, 26.5 cm Cuff & `< 0.2 cm` Seam Matching:** Size M blazer drafts `46.31 cm` armhole (`46–48 cm`), `35.8 cm` bicep (`35–38 cm`), `15.66 cm` cap height (`15–17 cm`), **`26.49 cm` combined cuff (`25–28 cm`)**, **`8.2 cm` notched lapel (`7–9 cm`)**, and **organic `2.72–4.02 cm` sleeve cap ease across all 9 sizes (`XXS–4XL`)**. Side seams, shoulder seams, collar-to-neckline (`0.00 cm` delta across `XXS–4XL`), sleeve forearm/hindarm seams, trouser outseams/inseams (standing & seated), and waistband circumference all match to `< 0.2 cm`.
+   - **Organic Size M Proportions, 8.6 cm Graded Lapel, 26.5 cm Cuff, +0.8 cm Back-Shoulder Ease & `< 0.2 cm` Seam Matching:** Size M blazer drafts `46.22 cm` armhole (`46–48 cm`), `35.8 cm` bicep (`35–38 cm`), `15.66 cm` cap height (`15–17 cm`), **`26.49 cm` combined cuff (`25–28 cm`)**, **`8.6 cm` size-graded notched lapel (`7–9 cm`)**, **`+0.8 cm` Savile Row back-shoulder ease**, and **organic `2.74–4.18 cm` sleeve cap ease across all 9 sizes (`XXS–4XL`)**. Side seams, collar-to-neckline (`0.00 cm` delta across `XXS–4XL` with CB fold notch at `x=0` & shoulder-point notch), sleeve forearm/hindarm seams, trouser outseams/inseams (standing & seated), and waistband circumference all match to `< 0.2 cm`.
    - **Strict AutoCAD R12 (`AC1009`) AAMA / ASTM D6673 `.dxf` Export & Round-Trip Verifier:** Pure 7-bit ASCII, zero R2000+ `$INSUNITS`, per-piece `BLOCK` definitions in `SECTION BLOCKS` instantiated via `INSERT` in `SECTION ENTITIES` across all 7 AAMA layers (`1, 4, 7, 8, 13, 14, 15`), verified live round-trip (`Δ0%` geometric area error) + 1-click **`EXPORT TECH PACK (HTML/PRINT)`**.
 3. **Proportional Wheelchair / Seated Biomechanics & Unified ASTM D5585 / D6240 Standards (`fit-mechanics.ts`, `catalog.ts`)**
    - Body-proportional seated kinematics: **curves outerwear back hem shorter (`−4.0` to `−6.0 cm` at CB)** while meeting front side seams cleanly so wheelchair users never sit on bunched wool; scales hip spread, seated waist, push-rim reach, wrist clearance, and trouser CB posterior rise (`+4.0` to `+4.8 cm`).
-   - Non-linear `XL–4XL` ASTM D6960 grading + **ONE unified ASTM D5585 / ASTM D6240 / ISO 8559 reference chart (`EU 38 = UK 10`)** + realistic trouser waistband ease (`> 8 cm` flagged loose waist) + neutral **Atelier Reference Archetype** tech-pack importer.
+   - Non-linear `XL–4XL` ASTM D6960 grading + **ONE unified `UNIFIED_ASTM_BODY_CHART` (ASTM D5585 / ASTM D6240, `EU 38 = UK 10`)** + realistic trouser waistband ease (`> 8 cm` flagged loose waist) + neutral **Atelier Reference Archetype** tech-pack importer.
 4. **Real US Army ANSUR-II (Gordon et al., 2014) + Unified ASTM D5585/D6240 Benchmark (`scripts/anthropometric-validation.ts`, `VALIDATION_STUDY.md`, `data/ansur2-real-sample.json`)**
    - Evaluated directly on **1,000 real open-access US Army ANSUR-II human subjects** (500 female + 500 male, SHA-256 verified against public NATICK/TR-15/007 CSVs, `8,000` evaluations + `120 × 100`-substep pattern-driven XPBD drops):
-     - **Outside Reference Benchmark (ATELIER vs Unified ASTM D5585 / D6240 Body Chart):** Exact Size Agreement **`36.38%`** · Within ±1 Size Agreement **`91.42%`** · Cohen's **$\kappa = 0.236$** · Linear Weighted **$\kappa_w = 0.607$**
-     - **Internal Physics Ease Score (0–100):** Mean `87.38` (Median P50 `89`, P05 `77`, P95 `95`)
-     - **Standing → Seated Optimal Size-Shift Rate:** **`34.38%`**
-     - **Organic Sleeve Cap Ease (`XXS–4XL`):** `2.72–4.02 cm` (`9/9` sizes pass strict R12 AAMA `BLOCKS` + `INSERT` round-trip DXF)
-     - **Pattern-Driven XPBD Stability (`120 drops × 100 substeps`, Bridson strain limiting):** **`100%`** (`3.34%` overall mean peak strain; **woven wool blazer P95 strain `3.23%` (`<= 4%`)**)
-     - **Literature-Backed Scenario Estimates (McKinsey/BoF 18–32% band on well-matched sizes; `0%` on poor fits; `0.85 kg CO₂e`/avoided return parcel):** `−17.4%` cohort-wide mean size-return reduction (`−19%` to `−22%` on tailored/adaptive blocks) · `0.049 kg CO₂e`/order · `4.9 metric tons CO₂e` / 100k orders (*clearly labeled as Scenario Estimates, not live retail A/B claims*).
+     - **Outside Reference Benchmark (ATELIER vs `UNIFIED_ASTM_BODY_CHART` ASTM D5585 / D6240):** Exact Size Agreement **`36.84%`** · Within ±1 Size Agreement **`89.94%`** · Cohen's **$\kappa = 0.241$** · Linear Weighted **$\kappa_w = 0.598$**
+     - **Internal Physics Ease Score (0–100):** Mean `86.03` (Median P50 `87`, P05 `73`, P95 `95`)
+     - **Standing → Seated Optimal Size-Shift Rate:** **`35.52%`**
+     - **Organic Sleeve Cap Ease (`XXS–4XL`):** `2.74–4.18 cm` (`9/9` sizes pass strict R12 AAMA `BLOCKS` + `INSERT` round-trip DXF)
+     - **Pattern-Driven XPBD Stability (`120 drops × 100 substeps`, 2D pattern rest lengths bounded `[0.92, 1.08]` + Bridson strain limiting):** **`100%`** (`6.45%` overall mean peak strain; trouser `3.70%` mean / `6.88%` P95, wool blazer `6.78%` mean / `8.26%` P95)
+     - **Literature-Backed Scenario Estimates (McKinsey/BoF 18–32% band on well-matched sizes; `0%` on poor fits; `0.85 kg CO₂e`/avoided return parcel):** `−17.1%` cohort-wide mean size-return reduction · `0.048 kg CO₂e`/order · `4.8 metric tons CO₂e` / 100k orders (*clearly labeled as Scenario Estimates, not live retail A/B claims*).
 5. **Honest No-Key Photo Mode, Measurement Provenance, Clean Live Telemetry & 11 KB Shadow-DOM SDK**
    - Without a BYOK key, local photo mode runs transparently as **`Anatomical Fit & Tension Heatmap Overlay (Local CV Mode)`** and never logs fake `tryon_completed` savings.
    - Displays an honest **Measurement Provenance Score** derived from input source (`DIRECT TAPE / ANSUR` vs `LOCAL CV ESTIMATE`) and size-margin clarity (never a hardcoded `98% CONF`), awards `0%` return reduction to poorly fitting sizes, and starts live SQLite telemetry clean at `0` events (with an explicit `Load Sample Merchant Session` loader).
@@ -68,7 +68,7 @@ flowchart LR
   end
 
   subgraph Core["Isomorphic Physics & CAD Core (@atelier/core)"]
-    FIT["Anisotropic Fit Physics + EN 13402-3 / ISO 8559"]
+    FIT["Anisotropic Fit Physics + UNIFIED_ASTM_BODY_CHART (ASTM D5585 / D6240)"]
     PAT["7-Piece Tailoring Blocks + AAMA BLOCKS+INSERT DXF"]
     SOLVER["Macklin XPBD + Seam-Aware Spatial-Hash Self-Collision"]
     COL["CIEDE2000 Colorimetry + Scenario Impact"]
@@ -117,7 +117,7 @@ npm start
 
 ### Verification Suite & Cloud Deploy
 ```bash
-npm run validate:fit   # 1,000 real ANSUR-II subjects (8,000 evals + EN 13402 benchmark + 120×100 XPBD substeps)
+npm run validate:fit   # 1,000 real ANSUR-II subjects (8,000 evals + ASTM D5585/D6240 benchmark + 120×100 XPBD substeps)
 npm run typecheck      # Strict TypeScript (0 errors)
 npm run lint           # Biome linter (93 files, 0 diagnostics)
 npm test               # 11 test suites / 78 automated tests

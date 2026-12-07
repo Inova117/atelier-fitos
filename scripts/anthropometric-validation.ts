@@ -283,7 +283,7 @@ function main(): void {
   }));
 
   const summary = {
-    studyTitle: 'ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, EN 13402-3 Benchmark, AAMA CAD & XPBD Validation Study',
+    studyTitle: 'ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, UNIFIED_ASTM_BODY_CHART (ASTM D5585/D6240) Benchmark, AAMA CAD & XPBD Validation Study',
     generatedAt: new Date().toISOString(),
     elapsedMs: Date.now() - startedAt,
     datasetProvenance: {
