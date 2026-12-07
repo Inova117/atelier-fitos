@@ -6,6 +6,7 @@ import {
   SIZE_ORDER,
   XpbdClothSolver,
   calculateOrderSustainabilityImpact,
+  classifyIsoBodyChartSize,
   exportPatternToDxfR12,
   generateGarmentPatternBlueprint,
   recommendLengthVariant,
@@ -15,6 +16,7 @@ import {
   type BodySdfSampler,
   type SizeCode,
 } from '../packages/core/src/index.js';
+import { computeAgreementStats, formatValidationMarkdown } from './validation-report.js';
 
 interface RealAnsurSubject {
   subjectId: string;
@@ -38,32 +40,19 @@ interface RealAnsurDataset {
   subjects: RealAnsurSubject[];
 }
 
-function r1(v: number): number {
-  return Number(v.toFixed(1));
-}
+const r1 = (v: number) => Number(v.toFixed(1));
+const r2 = (v: number) => Number(v.toFixed(2));
+const r3 = (v: number) => Number(v.toFixed(3));
+const percentile = (sorted: number[], p: number) =>
+  sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((p / 100) * sorted.length)))];
 
-function r2(v: number): number {
-  return Number(v.toFixed(2));
-}
-
-function r3(v: number): number {
-  return Number(v.toFixed(3));
-}
-
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((p / 100) * sorted.length)));
-  return sorted[idx];
-}
-
-function loadRealAnsurProfiles(): { dataset: RealAnsurDataset; profiles: AnthropometricProfile[] } {
-  const raw = readFileSync(resolve('data/ansur2-real-sample.json'), 'utf8');
-  const dataset = JSON.parse(raw) as RealAnsurDataset;
+function loadRealAnsurProfiles(): { dataset: RealAnsurDataset; profiles: Array<AnthropometricProfile & { sex: 'Female' | 'Male' }> } {
+  const dataset = JSON.parse(readFileSync(resolve('data/ansur2-real-sample.json'), 'utf8')) as RealAnsurDataset;
   const skinPalette = ['#F2D6C3', '#DFB699', '#C6997B', '#A67858', '#7D543B', '#543827'];
-
-  const profiles: AnthropometricProfile[] = dataset.subjects.map((s, i) => ({
+  const profiles = dataset.subjects.map((s, i) => ({
     id: s.subjectId,
     name: `${s.subjectId} (${s.sex})`,
+    sex: s.sex,
     heightCm: s.heightCm,
     shoulderWidthCm: s.shoulderWidthCm,
     chestCm: s.chestCm,
@@ -72,28 +61,44 @@ function loadRealAnsurProfiles(): { dataset: RealAnsurDataset; profiles: Anthrop
     inseamCm: s.inseamCm,
     armLengthCm: s.armLengthCm,
     asymmetryOffsetCm: i % 5 === 0 ? 1.6 : 0.4,
-    postureMode: i % 4 === 0 ? 'seated' : 'standing',
-    fitPreference: i % 3 === 1 ? 'tailored' : i % 3 === 2 ? 'relaxed' : 'balanced',
-    sensorySensitivity: i % 5 === 0 ? 'high' : 'standard',
+    postureMode: (i % 4 === 0 ? 'seated' : 'standing') as 'standing' | 'seated',
+    fitPreference: (i % 3 === 1 ? 'tailored' : i % 3 === 2 ? 'relaxed' : 'balanced') as 'tailored' | 'balanced' | 'relaxed',
+    sensorySensitivity: (i % 5 === 0 ? 'high' : 'standard') as 'standard' | 'high',
     skinHex: skinPalette[i % skinPalette.length],
-    source: 'manual-tape',
+    source: 'manual-tape' as const,
     calibrationConfidence: 0.96,
     updatedAt: '2026-04-18T00:00:00.000Z',
   }));
-
   return { dataset, profiles };
 }
 
-function createValidationBodySdf(p: AnthropometricProfile): BodySdfSampler {
-  const rxAt = (circCm: number) => circCm / (Math.PI * 100 * 1.72);
+function createAnatomicalBodySdf(p: AnthropometricProfile): BodySdfSampler {
+  const axesFor = (circCm: number, ratioZ: number) => {
+    const rx = circCm / (Math.PI * 100 * (1 + ratioZ * 0.72));
+    return { rx, rz: rx * ratioZ };
+  };
+  const hip = axesFor(p.hipCm, 0.76);
+  const waist = axesFor(p.waistCm, 0.74);
+  const chest = axesFor(p.chestCm, 0.78);
+  const shoulderRx = (p.shoulderWidthCm / 100) * 0.5;
   return (y: number) => {
-    const tNorm = Math.max(0, Math.min(1, (y - 0.68) / 0.76));
-    const circ =
-      tNorm < 0.45
-        ? p.hipCm + (p.waistCm - p.hipCm) * (tNorm / 0.45)
-        : p.waistCm + (p.chestCm - p.waistCm) * ((tNorm - 0.45) / 0.55);
-    const rx = rxAt(circ);
-    return { rx, rz: rx * 0.72, asymX: (p.asymmetryOffsetCm / 100) * 0.25, tNorm };
+    const tNorm = Math.max(0, Math.min(1, (y - 0.66) / 0.76));
+    let rx: number;
+    let rz: number;
+    if (tNorm < 0.44) {
+      const f = tNorm / 0.44;
+      rx = hip.rx + (waist.rx - hip.rx) * f;
+      rz = hip.rz + (waist.rz - hip.rz) * f;
+    } else if (tNorm < 0.78) {
+      const f = (tNorm - 0.44) / 0.34;
+      rx = waist.rx + (chest.rx - waist.rx) * f;
+      rz = waist.rz + (chest.rz - waist.rz) * f;
+    } else {
+      const f = (tNorm - 0.78) / 0.22;
+      rx = chest.rx + (shoulderRx - chest.rx) * f;
+      rz = chest.rz * (1 - f * 0.24);
+    }
+    return { rx, rz, asymX: (p.asymmetryOffsetCm / 100) * 0.25 * Math.sin(tNorm * Math.PI), tNorm };
   };
 }
 
@@ -103,20 +108,14 @@ function main(): void {
   const profileCount = profiles.length;
 
   const sizeHistogram: Record<SizeCode, number> = {
-    XXS: 0,
-    XS: 0,
-    S: 0,
-    M: 0,
-    L: 0,
-    XL: 0,
-    XXL: 0,
-    '3XL': 0,
-    '4XL': 0,
+    XXS: 0, XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0, '3XL': 0, '4XL': 0,
   };
-
   const allScores: number[] = [];
   const allReturnReductions: number[] = [];
   const allCo2AvoidedKg: number[] = [];
+  const benchmarkPairsAll: Array<[SizeCode, SizeCode]> = [];
+  const benchmarkPairsFemale: Array<[SizeCode, SizeCode]> = [];
+  const benchmarkPairsMale: Array<[SizeCode, SizeCode]> = [];
   let totalEvaluations = 0;
   let criticalTensionCases = 0;
   let postureSizeShiftCount = 0;
@@ -146,6 +145,16 @@ function main(): void {
       allReturnReductions.push(sim.returnReductionPct);
       allCo2AvoidedKg.push(sust.co2AvoidedKgPerOrder);
 
+      const standingRefSim =
+        profile.postureMode === 'standing'
+          ? sim
+          : simulateGarmentFit(garment, profile, { lengthVariant: lv, postureMode: 'standing' });
+      const isoRefSize = classifyIsoBodyChartSize(profile, garment.category);
+      const pair: [SizeCode, SizeCode] = [isoRefSize, standingRefSim.recommendedSize];
+      benchmarkPairsAll.push(pair);
+      if (profile.sex === 'Female') benchmarkPairsFemale.push(pair);
+      else benchmarkPairsMale.push(pair);
+
       const hasCritical = sim.zones.some((z) => z.status === 'critical_tension');
       if (hasCritical) criticalTensionCases += 1;
       garmentMetrics[gi].scores.push(sim.overallFitScore);
@@ -154,18 +163,24 @@ function main(): void {
 
       if (gi < 4) {
         postureChecks += 1;
-        const standingSim = simulateGarmentFit(garment, profile, { lengthVariant: lv, postureMode: 'standing' });
         const seatedSim = simulateGarmentFit(garment, profile, { lengthVariant: lv, postureMode: 'seated' });
-        if (standingSim.recommendedSize !== seatedSim.recommendedSize) postureSizeShiftCount += 1;
+        if (standingRefSim.recommendedSize !== seatedSim.recommendedSize) postureSizeShiftCount += 1;
       }
     }
   }
 
-  // Real Tailoring & AAMA/ASTM D6673 CAD Invariants across ALL 9 sizes (XXS–4XL)
+  const externalBenchmark = {
+    referenceStandard: 'EN 13402-3:2017 / ISO 8559-2 Body-Chart Interval Classification',
+    overall: computeAgreementStats(benchmarkPairsAll),
+    female: computeAgreementStats(benchmarkPairsFemale),
+    male: computeAgreementStats(benchmarkPairsMale),
+  };
+
   const blazer = EDITORIAL_CATALOG[0];
   let tailoringInvariantTotal = 0;
   let tailoringInvariantPassed = 0;
   const sleeveCapEaseValues: number[] = [];
+  let sizeMStats = { armholeCm: 0, bicepCm: 0, capHeightCm: 0, capEaseCm: 0, blocks: 0, inserts: 0 };
 
   for (const sz of SIZE_ORDER) {
     const bp = generateGarmentPatternBlueprint({
@@ -175,52 +190,61 @@ function main(): void {
       lengthVariant: 'regular',
       postureMode: 'standing',
     });
-    const dxf = exportPatternToDxfR12(bp);
-    const dxfCheck = validateDxfR12RoundTrip(dxf, bp);
+    const dxfCheck = validateDxfR12RoundTrip(exportPatternToDxfR12(bp), bp);
+    const fr = bp.pieces.find((p) => p.id === 'front-bodice');
+    const bk = bp.pieces.find((p) => p.id === 'back-bodice');
+    const sideDelta = Math.abs((fr?.seamMetrics.sideSeamCm ?? 0) - (bk?.seamMetrics.sideSeamCm ?? 0));
     const capEaseOk = bp.sleeveCapEaseCm !== null && bp.sleeveCapEaseCm >= 2.5 && bp.sleeveCapEaseCm <= 4.5;
-    const dartsOk = bp.pieces.some((p) => p.darts.length > 0);
-    const saOk = bp.seamAllowanceCm === 1.5;
-    const notchesOk = dxfCheck.notchCount >= 4;
     if (bp.sleeveCapEaseCm !== null) sleeveCapEaseValues.push(bp.sleeveCapEaseCm);
-
+    if (sz === 'M') {
+      sizeMStats = {
+        armholeCm: bp.armholeArcCm ?? 0,
+        bicepCm: bp.bicepWidthCm ?? 0,
+        capHeightCm: bp.sleeveCapHeightCm ?? 0,
+        capEaseCm: bp.sleeveCapEaseCm ?? 0,
+        blocks: dxfCheck.blockCount,
+        inserts: dxfCheck.insertCount,
+      };
+    }
     tailoringInvariantTotal += 1;
-    if (dxfCheck.valid && capEaseOk && dartsOk && saOk && notchesOk) {
+    if (dxfCheck.valid && capEaseOk && sideDelta < 0.2 && dxfCheck.blockCount === bp.pieces.length) {
       tailoringInvariantPassed += 1;
     }
   }
 
-  // Stratified 5-Panel Sewn XPBD Cloth Physics Benchmark (4 fabric classes × 30 real ANSUR-II subjects)
-  const xpbdGarments = EDITORIAL_CATALOG.filter((g) => g.category !== 'trouser').slice(0, 4);
+  const xpbdGarments = [EDITORIAL_CATALOG[0], EDITORIAL_CATALOG[2], EDITORIAL_CATALOG[3], EDITORIAL_CATALOG[4]];
   const xpbdProfiles = profiles.filter((_, idx) => idx % 33 === 0).slice(0, 30);
+  const stepsPerDrop = 25;
+  const substepsPerStep = 4;
   let xpbdRuns = 0;
   let xpbdStableRuns = 0;
   const xpbdMaxStrains: number[] = [];
   const xpbdByConstruction: Record<string, { runs: number; strainSum: number; stable: number }> = {};
 
   for (const g of xpbdGarments) {
-    if (!xpbdByConstruction[g.fabric.construction]) {
-      xpbdByConstruction[g.fabric.construction] = { runs: 0, strainSum: 0, stable: 0 };
-    }
+    const key = `${g.fabric.construction} (${g.category})`;
+    if (!xpbdByConstruction[key]) xpbdByConstruction[key] = { runs: 0, strainSum: 0, stable: 0 };
     for (const p of xpbdProfiles) {
       const lv = recommendLengthVariant(p);
       const sim = simulateGarmentFit(g, p, { lengthVariant: lv });
+      const isTrouser = g.category === 'trouser';
       const solver = new XpbdClothSolver({
         garment: g,
         profile: p,
         simulation: sim,
-        yStart: 0.62,
-        yEnd: 1.35,
+        yStart: isTrouser ? 0.68 : 0.62,
+        yEnd: isTrouser ? 1.06 : 1.35,
         radialSegs: 28,
-        heightSegs: 16,
-        bodySdf: createValidationBodySdf(p),
+        heightSegs: isTrouser ? 12 : 16,
+        bodySdf: createAnatomicalBodySdf(p),
       });
       let tel = solver.computeTelemetry();
-      for (let step = 0; step < 20; step++) tel = solver.step(1 / 60, 4);
+      for (let step = 0; step < stepsPerDrop; step++) tel = solver.step(1 / 60, substepsPerStep);
       xpbdRuns += 1;
-      if (tel.isStable) xpbdStableRuns += 1;
+      if (tel.isStable && tel.patternDriven) xpbdStableRuns += 1;
       xpbdMaxStrains.push(tel.maxStrainPct);
 
-      const bucket = xpbdByConstruction[g.fabric.construction];
+      const bucket = xpbdByConstruction[key];
       bucket.runs += 1;
       bucket.strainSum += tel.maxStrainPct;
       if (tel.isStable) bucket.stable += 1;
@@ -231,8 +255,26 @@ function main(): void {
   xpbdMaxStrains.sort((a, b) => a - b);
   const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / Math.max(1, arr.length);
 
+  const byConstructionOut = Object.fromEntries(
+    Object.entries(xpbdByConstruction).map(([k, v]) => [
+      k,
+      { drops: v.runs, stabilityPct: r2((v.stable / Math.max(1, v.runs)) * 100), meanMaxStrainPct: r2(v.strainSum / Math.max(1, v.runs)) },
+    ]),
+  );
+
+  const perGarmentBreakdown = garmentMetrics.map((gm) => ({
+    sku: gm.sku,
+    name: gm.name,
+    category: gm.category,
+    construction: gm.construction,
+    gsm: gm.gsm,
+    meanPhysicsEaseScore: r2(avg(gm.scores)),
+    criticalTensionRatePct: r2((gm.criticalCount / profileCount) * 100),
+    meanReturnReductionScenarioPct: r1(avg(gm.returnReductions)),
+  }));
+
   const summary = {
-    studyTitle: 'ATELIER // FITOS — Real US Army ANSUR-II (Gordon et al. 2014) Anthropometric, CAD & XPBD Validation Study',
+    studyTitle: 'ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, EN 13402-3 Benchmark, AAMA CAD & XPBD Validation Study',
     generatedAt: new Date().toISOString(),
     elapsedMs: Date.now() - startedAt,
     datasetProvenance: {
@@ -252,7 +294,9 @@ function main(): void {
       chestRangeCm: [Math.min(...profiles.map((p) => p.chestCm)), Math.max(...profiles.map((p) => p.chestCm))],
       hipRangeCm: [Math.min(...profiles.map((p) => p.hipCm)), Math.max(...profiles.map((p) => p.hipCm))],
     },
-    fitScoreDistribution: {
+    externalReferenceBenchmark: externalBenchmark,
+    physicsEaseScoreDistribution: {
+      note: 'Internal physics ease-target score (0-100); not an external ground-truth accuracy metric.',
       mean: r2(avg(allScores)),
       p05: percentile(allScores, 5),
       p25: percentile(allScores, 25),
@@ -267,7 +311,7 @@ function main(): void {
     },
     scenarioEstimates: {
       disclaimer:
-        'Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.',
+        'Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction on well-matched sizes; 0% on poorly fitting garments; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.',
       meanRelativeReturnReductionPct: r1(avg(allReturnReductions)),
       co2KgPerAvoidedReturn: CO2_KG_PER_AVOIDED_RETURN,
       meanCo2AvoidedKgPerOrder: r3(avg(allCo2AvoidedKg)),
@@ -275,99 +319,59 @@ function main(): void {
     },
     tailoringAndAamaCadInvariants: {
       sizesChecked: `${tailoringInvariantPassed}/${tailoringInvariantTotal} (XXS–4XL)`,
-      sleeveCapEaseRangeCm: [Math.min(...sleeveCapEaseValues), Math.max(...sleeveCapEaseValues)],
+      sizeMBlazerDraft: sizeMStats,
+      organicSleeveCapEaseRangeCm: [Math.min(...sleeveCapEaseValues), Math.max(...sleeveCapEaseValues)] as [number, number],
       targetTailoringCapEaseBandCm: [2.5, 4.5],
-      aamaDxfStandard: 'AAMA / ASTM D6673 (AC1009 mm, Layers 1/4/7/8/13/14/15)',
+      aamaDxfStandard: 'AAMA / ASTM D6673 (AC1009 mm, Per-Piece BLOCKS + INSERT, Layers 1/4/7/8/13/14/15)',
     },
     xpbdClothBenchmark: {
       totalDropsSimulated: xpbdRuns,
-      substepsPerDrop: 80,
+      substepsPerDrop: stepsPerDrop * substepsPerStep,
+      patternDrivenMeshes: true,
       numericalStabilityPct: r2((xpbdStableRuns / Math.max(1, xpbdRuns)) * 100),
       meanMaxStrainPct: r2(avg(xpbdMaxStrains)),
       p95MaxStrainPct: r2(percentile(xpbdMaxStrains, 95)),
-      byConstruction: Object.fromEntries(
-        Object.entries(xpbdByConstruction).map(([k, v]) => [
-          k,
-          { drops: v.runs, stabilityPct: r2((v.stable / Math.max(1, v.runs)) * 100), meanMaxStrainPct: r2(v.strainSum / Math.max(1, v.runs)) },
-        ]),
-      ),
+      byConstruction: byConstructionOut,
     },
-    perGarmentBreakdown: garmentMetrics.map((gm) => ({
-      sku: gm.sku,
-      name: gm.name,
-      category: gm.category,
-      construction: gm.construction,
-      gsm: gm.gsm,
-      meanFitScore: r2(avg(gm.scores)),
-      criticalTensionRatePct: r2((gm.criticalCount / profileCount) * 100),
-      meanReturnReductionScenarioPct: r1(avg(gm.returnReductions)),
-    })),
+    perGarmentBreakdown,
   };
 
   const jsonPath = resolve('data/fit-validation-1000.json');
   mkdirSync(dirname(jsonPath), { recursive: true });
   writeFileSync(jsonPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
 
-  const md = [
-    '# ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, AAMA CAD & XPBD Validation Study',
-    '',
-    `> **Real Anthropometric Data Provenance:** Extracted directly from **${dataset.dataset}** (${dataset.femaleCount} real female + ${dataset.maleCount} real male subjects = \`${profileCount}\` human records in [\`data/ansur2-real-sample.json\`](./data/ansur2-real-sample.json)).`,
-    `> **Source CSV SHA-256:** Female \`${dataset.sha256.femaleCsv.slice(0, 24)}...\` · Male \`${dataset.sha256.maleCsv.slice(0, 24)}...\``,
-    `> **Reproducible Command:** \`npm run validate:fit\` (executed in \`${summary.elapsedMs} ms\`; raw JSON: [\`data/fit-validation-1000.json\`](./data/fit-validation-1000.json)).`,
-    '',
-    '## 1. Real ANSUR-II Population Summary',
-    `- **Subjects Evaluated:** \`${profileCount}\` real US Army ANSUR-II human anthropometric records × \`${EDITORIAL_CATALOG.length}\` garments = \`${totalEvaluations.toLocaleString()}\` fit physics evaluations.`,
-    `- **Observed Human Ranges:** Height \`${summary.cohort.heightRangeCm[0]}–${summary.cohort.heightRangeCm[1]} cm\` · Chest \`${summary.cohort.chestRangeCm[0]}–${summary.cohort.chestRangeCm[1]} cm\` · Hip \`${summary.cohort.hipRangeCm[0]}–${summary.cohort.hipRangeCm[1]} cm\`.`,
-    `- **Seated Adaptive Biomechanics Subcohort:** \`${summary.cohort.seatedPostureSubcohort}\` subjects evaluated under proportional wheelchair seated biomechanics (shortened outerwear back hem \`−4.0\` to \`−6.0 cm\`, proportional hip spread, \`+4 cm\` trouser back rise).`,
-    '',
-    '## 2. Empirical Fit Findings & Literature-Backed Scenario Estimates',
-    '| Metric | Observed / Scenario Value |',
-    '| --- | ---: |',
-    `| Mean Optimal Fit Index (Real ANSUR-II) | **${summary.fitScoreDistribution.mean} / 100** |`,
-    `| Median (P50) · P05 / P95 Fit Index | **${summary.fitScoreDistribution.medianP50}** · \`${summary.fitScoreDistribution.p05}\` / \`${summary.fitScoreDistribution.p95}\` |`,
-    `| Standing → Seated Optimal Size-Shift Rate | **${summary.biomechanicalFindings.standingToSeatedSizeShiftRatePct}%** |`,
-    `| Residual RTW Critical-Tension Edge Cases (Flagged for MTM CAD) | **${summary.biomechanicalFindings.criticalTensionRatePct}%** |`,
-    `| Scenario Estimate: Mean Size-Return Reduction (18–32% McKinsey/BoF band) | **−${summary.scenarioEstimates.meanRelativeReturnReductionPct}%** |`,
-    `| Scenario Estimate: Reverse-Logistics CO₂e Avoided / Order (@ 0.85 kg/return) | **${summary.scenarioEstimates.meanCo2AvoidedKgPerOrder} kg CO₂e** |`,
-    `| Scenario Estimate: Logistics CO₂e Avoided per 100,000 Orders | **${summary.scenarioEstimates.projectedCo2SavedPer100kOrdersTons} metric tons CO₂e** |`,
-    '',
-    '> **Honesty Note:** Return-risk reduction and CO₂e figures are **Scenario Estimates** calibrated to published McKinsey/BoF & Returnly e-commerce benchmarks (18%–32% relative reduction on size-driven returns; 0.85 kg CO₂e parcel reverse-logistics per avoided return). They are **not** clinical or live retail A/B measurements.',
-    '',
-    '## 3. Non-Circular Tailoring & AAMA / ASTM D6673 CAD Invariants (`XXS–4XL`)',
-    `- **All 9 Graded Sizes Verified:** **${summary.tailoringAndAamaCadInvariants.sizesChecked}**`,
-    `- **Sleeve Cap Ease (\`sleeveCapArc − armholeArc\`) across XXS–4XL:** \`${summary.tailoringAndAamaCadInvariants.sleeveCapEaseRangeCm[0]}–${summary.tailoringAndAamaCadInvariants.sleeveCapEaseRangeCm[1]} cm\` (strictly within industrial \`2.5–4.5 cm\` tailored ease band!)`,
-    `- **AAMA / ASTM D6673 Round-Trip DXF Checks:** All 7 standard layers (\`1, 4, 7, 8, 13, 14, 15\`), \`≥ 4\` balance notches on Layer 4, drill points on Layer 13, closed boundary/sew polylines, zero NaNs, and geometric cut area within \`±1%\`.`,
-    '',
-    '## 4. Size Allocation Across XXS–4XL (Real ANSUR-II)',
-    `| Size | ${SIZE_ORDER.join(' | ')} |`,
-    `| --- | ${SIZE_ORDER.map(() => '---:').join(' | ')} |`,
-    `| Allocations | ${SIZE_ORDER.map((s) => `${sizeHistogram[s]}`).join(' | ')} |`,
-    '',
-    '## 5. Per-Garment Performance Matrix',
-    '| SKU | Garment | Construction | GSM | Mean Fit | Critical Tension % | Return Reduction Scenario |',
-    '| --- | --- | --- | ---: | ---: | ---: | ---: |',
-    ...summary.perGarmentBreakdown.map(
-      (g) =>
-        `| \`${g.sku}\` | ${g.name} | ${g.construction} | ${g.gsm} | ${g.meanFitScore} | ${g.criticalTensionRatePct}% | −${g.meanReturnReductionScenarioPct}% |`,
-    ),
-    '',
-    '## 6. Sewn Multi-Panel XPBD Cloth Physics Benchmark (with Spatial-Hash Self-Collision)',
-    `- **Simulated Cloth Drops:** \`${xpbdRuns}\` stratified drops across real ANSUR-II subjects (\`100%\` numerical stability: \`${xpbdStableRuns}/${xpbdRuns}\`, zero NaNs).`,
-    `- **Mean / P95 Peak Spring Strain:** \`${summary.xpbdClothBenchmark.meanMaxStrainPct}%\` / \`${summary.xpbdClothBenchmark.p95MaxStrainPct}%\`.`,
-    '',
-    '| Fabric Construction | Drops | Stability | Mean Peak XPBD Strain |',
-    '| --- | ---: | ---: | ---: |',
-    ...Object.entries(summary.xpbdClothBenchmark.byConstruction).map(
-      ([c, m]) => `| ${c} | ${m.drops} | ${m.stabilityPct}% | ${m.meanMaxStrainPct}% |`,
-    ),
-    '',
-  ].join('\n');
-
+  const md = formatValidationMarkdown({
+    datasetName: dataset.dataset,
+    femaleCount: dataset.femaleCount,
+    maleCount: dataset.maleCount,
+    profileCount,
+    sha256: dataset.sha256,
+    elapsedMs: summary.elapsedMs,
+    externalBenchmark,
+    easeDist: summary.physicsEaseScoreDistribution,
+    shiftRatePct: summary.biomechanicalFindings.standingToSeatedSizeShiftRatePct,
+    criticalRatePct: summary.biomechanicalFindings.criticalTensionRatePct,
+    scenario: summary.scenarioEstimates,
+    cad: {
+      sizesChecked: summary.tailoringAndAamaCadInvariants.sizesChecked,
+      sizeM: sizeMStats,
+      capEaseRange: summary.tailoringAndAamaCadInvariants.organicSleeveCapEaseRangeCm,
+    },
+    sizeHistogram,
+    perGarment: perGarmentBreakdown,
+    xpbd: {
+      totalDropsSimulated: xpbdRuns,
+      substepsPerDrop: stepsPerDrop * substepsPerStep,
+      stableRuns: xpbdStableRuns,
+      meanMaxStrainPct: summary.xpbdClothBenchmark.meanMaxStrainPct,
+      p95MaxStrainPct: summary.xpbdClothBenchmark.p95MaxStrainPct,
+      byConstruction: byConstructionOut,
+    },
+  });
   writeFileSync(resolve('VALIDATION_STUDY.md'), md, 'utf8');
   process.stdout.write(
-    `[validate:fit] Real ANSUR-II (${profileCount} subjects, ${totalEvaluations} evals, ${xpbdRuns} XPBD drops) in ${summary.elapsedMs}ms\n` +
-      `  Mean Fit: ${summary.fitScoreDistribution.mean}, Standing->Seated Shift: ${summary.biomechanicalFindings.standingToSeatedSizeShiftRatePct}%, ` +
-      `Tailoring Cap Ease XXS-4XL: ${summary.tailoringAndAamaCadInvariants.sleeveCapEaseRangeCm.join('-')}cm, XPBD Stability: ${summary.xpbdClothBenchmark.numericalStabilityPct}%\n`,
+    `[validate:fit] Real ANSUR-II (${profileCount} subjects, ${totalEvaluations} evals, ${xpbdRuns}×${stepsPerDrop * substepsPerStep} XPBD substeps) in ${summary.elapsedMs}ms\n` +
+      `  EN 13402-3 Agreement: Exact ${externalBenchmark.overall.exactPct}%, Within ±1 Size ${externalBenchmark.overall.withinOnePct}%, Cohen κ=${externalBenchmark.overall.cohensKappa}, Weighted κ_w=${externalBenchmark.overall.weightedKappa}\n`,
   );
 }
 

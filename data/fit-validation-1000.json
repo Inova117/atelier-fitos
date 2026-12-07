@@ -1,7 +1,7 @@
 {
-  "studyTitle": "ATELIER // FITOS — Real US Army ANSUR-II (Gordon et al. 2014) Anthropometric, CAD & XPBD Validation Study",
-  "generatedAt": "2026-12-07T20:14:58.373Z",
-  "elapsedMs": 4414,
+  "studyTitle": "ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, ASTM/EN 13402 Agreement, AAMA CAD & XPBD Validation Study",
+  "generatedAt": "2026-12-07T20:42:03.260Z",
+  "elapsedMs": 6205,
   "datasetProvenance": {
     "source": "US Army ANSUR-II Public Release (Gordon et al., 2014 — NATICK/TR-15/007)",
     "sourceUrls": {
@@ -34,7 +34,32 @@
       130.6
     ]
   },
-  "fitScoreDistribution": {
+  "externalReferenceBenchmark": {
+    "referenceStandard": "ASTM D5585 / ISO 8559 / EN 13402-3 Body-Chart Interval Classification",
+    "overall": {
+      "total": 8000,
+      "exactPct": 34.42,
+      "withinOnePct": 83.69,
+      "cohensKappa": 0.215,
+      "weightedKappa": 0.53
+    },
+    "female": {
+      "total": 4000,
+      "exactPct": 35.52,
+      "withinOnePct": 86.67,
+      "cohensKappa": 0.211,
+      "weightedKappa": 0.525
+    },
+    "male": {
+      "total": 4000,
+      "exactPct": 33.32,
+      "withinOnePct": 80.7,
+      "cohensKappa": 0.189,
+      "weightedKappa": 0.441
+    }
+  },
+  "physicsEaseScoreDistribution": {
+    "note": "Internal physics ease-target score (0-100); not an external ground-truth accuracy metric.",
     "mean": 87.38,
     "p05": 77,
     "p25": 84,
@@ -58,50 +83,59 @@
     "criticalTensionRatePct": 8.26
   },
   "scenarioEstimates": {
-    "disclaimer": "Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.",
-    "meanRelativeReturnReductionPct": 27.3,
+    "disclaimer": "Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction on well-matched sizes; 0% on poorly fitting garments; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.",
+    "meanRelativeReturnReductionPct": 17.4,
     "co2KgPerAvoidedReturn": 0.85,
-    "meanCo2AvoidedKgPerOrder": 0.076,
-    "projectedCo2SavedPer100kOrdersTons": 7.6
+    "meanCo2AvoidedKgPerOrder": 0.049,
+    "projectedCo2SavedPer100kOrdersTons": 4.9
   },
   "tailoringAndAamaCadInvariants": {
     "sizesChecked": "9/9 (XXS–4XL)",
-    "sleeveCapEaseRangeCm": [
-      3.39,
-      3.4
+    "sizeMBlazerDraft": {
+      "armholeCm": 46.31,
+      "bicepCm": 35.8,
+      "capHeightCm": 15.66,
+      "capEaseCm": 3.6,
+      "blocks": 7,
+      "inserts": 7
+    },
+    "organicSleeveCapEaseRangeCm": [
+      2.72,
+      4.02
     ],
     "targetTailoringCapEaseBandCm": [
       2.5,
       4.5
     ],
-    "aamaDxfStandard": "AAMA / ASTM D6673 (AC1009 mm, Layers 1/4/7/8/13/14/15)"
+    "aamaDxfStandard": "AAMA / ASTM D6673 (AC1009 mm, Per-Piece BLOCKS + INSERT, Layers 1/4/7/8/13/14/15)"
   },
   "xpbdClothBenchmark": {
     "totalDropsSimulated": 120,
-    "substepsPerDrop": 80,
+    "substepsPerDrop": 100,
+    "patternDrivenMeshes": true,
     "numericalStabilityPct": 100,
-    "meanMaxStrainPct": 5.78,
-    "p95MaxStrainPct": 9.81,
+    "meanMaxStrainPct": 6.41,
+    "p95MaxStrainPct": 25.45,
     "byConstruction": {
-      "structured-tailoring": {
+      "structured-tailoring (outerwear)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 5.8
+        "meanMaxStrainPct": 4.22
       },
-      "technical-stretch": {
+      "woven (top)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 5.4
+        "meanMaxStrainPct": 4.42
       },
-      "woven": {
+      "bias-cut (dress)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 6.74
+        "meanMaxStrainPct": 3.49
       },
-      "bias-cut": {
+      "woven (trouser)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 5.17
+        "meanMaxStrainPct": 13.52
       }
     }
   },
@@ -112,9 +146,9 @@
       "category": "outerwear",
       "construction": "structured-tailoring",
       "gsm": 340,
-      "meanFitScore": 88.69,
+      "meanPhysicsEaseScore": 88.69,
       "criticalTensionRatePct": 1.8,
-      "meanReturnReductionScenarioPct": 29.3
+      "meanReturnReductionScenarioPct": 19.1
     },
     {
       "sku": "ATL-002",
@@ -122,9 +156,9 @@
       "category": "adaptive",
       "construction": "technical-stretch",
       "gsm": 265,
-      "meanFitScore": 90.54,
+      "meanPhysicsEaseScore": 90.54,
       "criticalTensionRatePct": 0,
-      "meanReturnReductionScenarioPct": 30.4
+      "meanReturnReductionScenarioPct": 21.8
     },
     {
       "sku": "ATL-003",
@@ -132,9 +166,9 @@
       "category": "top",
       "construction": "woven",
       "gsm": 135,
-      "meanFitScore": 84.78,
+      "meanPhysicsEaseScore": 84.78,
       "criticalTensionRatePct": 22.9,
-      "meanReturnReductionScenarioPct": 22.7
+      "meanReturnReductionScenarioPct": 11.7
     },
     {
       "sku": "ATL-004",
@@ -142,9 +176,9 @@
       "category": "dress",
       "construction": "bias-cut",
       "gsm": 130,
-      "meanFitScore": 83,
+      "meanPhysicsEaseScore": 83,
       "criticalTensionRatePct": 37.4,
-      "meanReturnReductionScenarioPct": 18.9
+      "meanReturnReductionScenarioPct": 11
     },
     {
       "sku": "ATL-005",
@@ -152,9 +186,9 @@
       "category": "trouser",
       "construction": "woven",
       "gsm": 275,
-      "meanFitScore": 82.79,
+      "meanPhysicsEaseScore": 82.79,
       "criticalTensionRatePct": 2.5,
-      "meanReturnReductionScenarioPct": 27.2
+      "meanReturnReductionScenarioPct": 17.1
     },
     {
       "sku": "ATL-006",
@@ -162,9 +196,9 @@
       "category": "knitwear",
       "construction": "knit",
       "gsm": 210,
-      "meanFitScore": 88.7,
+      "meanPhysicsEaseScore": 88.7,
       "criticalTensionRatePct": 1.1,
-      "meanReturnReductionScenarioPct": 29.5
+      "meanReturnReductionScenarioPct": 19.9
     },
     {
       "sku": "ATL-007",
@@ -172,9 +206,9 @@
       "category": "outerwear",
       "construction": "woven",
       "gsm": 310,
-      "meanFitScore": 91.07,
+      "meanPhysicsEaseScore": 91.07,
       "criticalTensionRatePct": 0,
-      "meanReturnReductionScenarioPct": 30.6
+      "meanReturnReductionScenarioPct": 19.5
     },
     {
       "sku": "ATL-008",
@@ -182,9 +216,9 @@
       "category": "outerwear",
       "construction": "structured-tailoring",
       "gsm": 490,
-      "meanFitScore": 89.49,
+      "meanPhysicsEaseScore": 89.49,
       "criticalTensionRatePct": 0.4,
-      "meanReturnReductionScenarioPct": 30
+      "meanReturnReductionScenarioPct": 19.3
     }
   ]
 }

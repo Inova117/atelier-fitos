@@ -1,5 +1,5 @@
 # ATELIER // FITOS
-**Pattern-Driven Sewn Multi-Panel XPBD Cloth Physics, AAMA/ASTM D6673 CAD, Real ANSUR-II Validation & Zero-Return Virtual Try-On OS**
+**Pattern-Driven Sewn Multi-Panel XPBD Cloth Physics, AAMA/ASTM D6673 CAD, Real ANSUR-II Validation & Return-Reducing Computational Tailoring OS**
 
 *Built for **HackTheFashion Global'26** · Unifying Try-On Commerce, Styling & Wardrobe, and Fashion for Everyone.*
 
@@ -7,11 +7,11 @@
 
 ## Visual Tour (Real WebGL & AAMA CAD Captures)
 
-| Sewn 5-Panel XPBD Wool Blazer (Notched Lapels, Collar & Twill PBR) | Bifurcated Wide-Leg Pleated Trousers (Clean Leg Separation) |
+| Pattern-Driven 5-Panel XPBD Wool Blazer (Tight Shoulders, Drafted Lapels & Twill PBR) | Seamless Pattern-Driven Bifurcated Wide-Leg Trouser (Zero Hip Gap) |
 | :---: | :---: |
 | ![Fitting Studio XPBD Sleeves](docs/screenshots/01-fitting-studio-xpbd-sleeves.png) | ![Trouser Bifurcated XPBD](docs/screenshots/02-trouser-bifurcated-xpbd.png) |
 
-| AAMA / ASTM D6673 Round-Trip Verified DXF CAD Modal (`Δ0%`) | Clean 11 KB Shadow-DOM Commerce SDK & Scenario ROI |
+| AAMA / ASTM D6673 `BLOCKS` + `INSERT` Verified DXF CAD (`Δ0%`, 7 Pieces) | Clean 11 KB Shadow-DOM Commerce SDK & Scenario ROI |
 | :---: | :---: |
 | ![Pattern CAD DXF Verified](docs/screenshots/03-pattern-cad-dxf-verified.png) | ![Merchant SDK & ROI](docs/screenshots/04-merchant-sdk-roi.png) |
 
@@ -24,31 +24,31 @@ Generative Virtual Try-On (VTON) models optimize for **photographic plausibility
 **ATELIER // FITOS** bridges patternmaking, computational cloth mechanics, industrial CAD, inclusive biomechanics, and e-commerce deployment in one honest, production-hardened platform:
 
 ### Flagship Engineering Capabilities
-1. **Pattern-Driven Sewn Multi-Panel XPBD Cloth Engine (`packages/core/src/cloth-xpbd.ts`, `cloth-panels.ts`, `cloth-bodice.ts`, `web/src/three/clothPhysics.ts`, `tailoredDetails.ts`)**
-   - Extended Position-Based Dynamics (**Macklin, Müller & Chentanez 2016 Algorithm 1**) running live at 60 FPS in Three.js WebGL with `-9.81 m/s²` gravity, GSM-derived vertex mass, anisotropic warp/weft/shear/2-hop bending compliance, and **O(N) 3D spatial-hash cloth self-collision**.
-   - **Sewn 2D-to-3D Panel Construction:**
-     - **Outerwear / Tops / Knit (`5 sewn panels`):** Front-Left & Front-Right panels (with 2 cm button overlap, open V-neck break & curved Savile Row front hem cutaway), Back panel, and **2 articulated two-piece XPBD sleeves** stitched via real side-seam & armscye XPBD `seam` constraints + arm Capsule SDFs.
-     - **Haute Couture 3D Tailoring & PBR:** Procedural woven double-faced wool diagonal twill **albedo + tangent-space normal + roughness** CanvasTextures, sculpted 3D folded notched lapels with roll-line catchlight, structured collar stand & fall, jetted welt pockets, and sculpted horn buttons.
-     - **Trousers (`5 sewn panels`):** Sculpted pelvic yoke + **2 clearly separated bifurcated wide-leg XPBD panels** with visible daylight leg separation, waistband, and thigh/calf Capsule SDFs.
-   - **`Motion Impulse` Control:** Runway stride / studio breeze impulse scaled inversely to fabric GSM (`220 / gsm`) so 130 GSM mulberry silk ripples far more dynamically than 340 GSM wool or 490 GSM cashmere overcoat.
-2. **Real Sewable Tailoring Patterns + Industry-Grade AAMA / ASTM D6673 DXF + Printable Tech-Pack (`pattern-blocks.ts`, `pattern-pieces-aux.ts`, `pattern-export.ts`, `dxf-validator.ts`, `techpack-sheet.ts`)**
-   - Generates real sewable blocks: **Front Bodice + 2 cm CF extension + Notched Lapel**, **Back Bodice**, **Two-Piece Tailored Sleeve**, and **Two-Piece Tailored Collar** (plus Front/Back Trouser Panels) with proportional `XXS–4XL` grading.
-   - **Tailoring Cap-Ease Invariant Verified Across ALL 9 Sizes (`XXS–4XL`):** Bisection solver guarantees `sleeveCapArc − armholeArc = 3.39–3.40 cm` (strictly inside the industrial `2.5–4.5 cm` tailoring ease band!).
-   - **AAMA / ASTM D6673 AutoCAD R12 `.dxf` Export & Round-Trip Verifier:** Exports all 7 standard apparel CAD layers (`L1` Cut Boundary 15mm SA, `L4` Balance Notches, `L7` Grainline, `L8` Internal Lines & Darts, `L13` Drill/Button Points, `L14` Sew Line, `L15` Annotations), verified live via independent round-trip DXF parsing (`Δ0%` geometric area error) + 1-click **`EXPORT TECH PACK (HTML/PRINT)`**.
-3. **Proportional Wheelchair / Seated Biomechanics & Non-Linear ASTM Plus-Size Grading (`fit-mechanics.ts`, `catalog.ts`)**
-   - Body-proportional seated kinematics derived from femoral/torso proportions: **shortens outerwear back hem (`−4.0` to `−6.0 cm`)** so wheelchair users never sit on bunched wool, scales hip spread & seated waist ease proportionally, adds push-rim wrist clearance, and raises trouser posterior rise (`+4.0` to `+4.8 cm`).
-   - Non-linear `XL–4XL` grading (ASTM D6960 / ISO 8559-2 proportions) + neutral **ISO / EN 13402, ASTM D5585, BS, UNI, JIS** standard reference table (zero fabricated brand offsets; import any brand's real CSV via Tech-Pack Importer).
-4. **Real US Army ANSUR-II (Gordon et al., 2014) Validation Study (`scripts/anthropometric-validation.ts`, `VALIDATION_STUDY.md`, `data/ansur2-real-sample.json`)**
-   - Evaluated directly on **1,000 real open-access US Army ANSUR-II human subjects** (500 female + 500 male, SHA-256 verified against public NATICK/TR-15/007 CSVs, `8,000` fit evaluations + `120` sewn-panel XPBD drops):
-     - **Mean Optimal Fit Index:** `87.38 / 100` (Median P50 `89`, P05 `77`, P95 `95`)
+1. **Pattern-Driven Sewn Multi-Panel XPBD Cloth Engine (`packages/core/src/cloth-xpbd.ts`, `cloth-panels.ts`, `cloth-bodice.ts`, `cloth-trouser.ts`, `web/src/three/clothPhysics.ts`, `tailoredDetails.ts`)**
+   - Extended Position-Based Dynamics (**Macklin, Müller & Chentanez 2016 Algorithm 1**) running live at 60 FPS in Three.js WebGL with `-9.81 m/s²` gravity, GSM-derived vertex mass, anisotropic warp/weft/shear/2-hop bending compliance, and **seam-aware O(N) 3D spatial-hash cloth self-collision**.
+   - **Direct 2D `PatternPiece.seamOutline` → 3D Sewn Cloth Construction:**
+     - **Outerwear / Tops / Knit (`5 sewn panels`):** `buildMultiPanelClothMesh()` directly drafts `generateGarmentPatternBlueprint()` and builds Front-L/R, Back, and 2 sleeves from `PatternPiece.seamOutline` (tight shoulder hug with zero cape flare, real drafted curved seated back hem, and 3D notched lapels/collar sized directly from `front-bodice.lapelContour` & `top-collar`), stitched via real side-seam, CF, and armscye XPBD `seam` constraints + procedural diagonal wool twill normal/roughness PBR maps.
+     - **Trousers (`4 continuous waist-to-hem sewn panels`):** Built directly from `front-trouser.seamOutline` & `back-trouser.seamOutline`, smoothly bifurcating from the pelvis into wide-leg cylinders around thigh/calf Capsule SDFs with **zero horizontal hip seam gap** and unmistakable daylight leg separation, stitched along full outseams, inseams, CF fly, and CB rise.
+   - **`Motion Impulse` Control:** Runway stride / studio breeze impulse scaled inversely to fabric GSM (`220 / gsm`).
+2. **Realistic Tailoring Blocks + True Two-Piece Sleeve + AAMA / ASTM D6673 `BLOCKS` + `INSERT` DXF (`pattern-blocks.ts`, `pattern-pieces-aux.ts`, `pattern-pieces-couture.ts`, `pattern-export.ts`, `dxf-validator.ts`)**
+   - **7 Tailored Outerwear Blocks:** `Front Bodice + Lapel`, `Back Bodice`, `Front Facing (Fused Interlining)`, asymmetric `Top Sleeve (2-PC)` + `Under Sleeve (2-PC)` with aligned pitch notches, `Top Collar`, and `Under Collar (45° Bias)`.
+   - **4 Tailored Trouser Blocks:** `Front Trouser (2 Real Pleats: 2 × 1.75 cm)`, `Back Trouser` (seated back rise added strictly at CB waist sloping to 0 at side seam), `Contoured Waistband` (matching stitched waist circumference), and `Fly Shield (J-Fly)`.
+   - **Organic Size M Proportions & `< 0.2 cm` Exact Seam Matching:** Size M blazer drafts `46.31 cm` armhole (`46–48 cm`), `35.8 cm` bicep (`35–38 cm`), `15.66 cm` cap height (`15–17 cm`), and **organic `2.72–4.02 cm` sleeve cap ease across all 9 sizes (`XXS–4XL`)** with zero circular target solver. Side seams, shoulder seams, sleeve forearm/hindarm seams, trouser outseams/inseams (standing & seated), and waistband circumference all match to `< 0.2 cm` (enforced by automated unit tests).
+   - **True AAMA / ASTM D6673 AutoCAD R12 `.dxf` Export & Round-Trip Verifier:** Emits each pattern piece inside its own named `BLOCK` in `SECTION BLOCKS` and places it via `INSERT` in `SECTION ENTITIES` across all 7 AAMA layers (`1, 4, 7, 8, 13, 14, 15`), verified live round-trip (`Δ0%` geometric area error) + 1-click **`EXPORT TECH PACK (HTML/PRINT)`**.
+3. **Proportional Wheelchair / Seated Biomechanics & ISO / EN 13402 Standards (`fit-mechanics.ts`, `catalog.ts`)**
+   - Body-proportional seated kinematics: **curves outerwear back hem shorter (`−4.0` to `−6.0 cm` at CB)** while meeting front side seams cleanly so wheelchair users never sit on bunched wool; scales hip spread, seated waist, push-rim reach, wrist clearance, and trouser CB posterior rise (`+4.0` to `+4.8 cm`).
+   - Non-linear `XL–4XL` ASTM D6960 / ISO 8559-2 grading + accurate **ISO / EN 13402, ASTM D5585, BS EN 13402 (`EU 38 = UK 10`), UNI, JIS L 4005** reference matrix + neutral **Atelier Reference Archetype** tech-pack importer.
+4. **Real US Army ANSUR-II (Gordon et al., 2014) + External EN 13402-3 Benchmark Study (`scripts/anthropometric-validation.ts`, `VALIDATION_STUDY.md`, `data/ansur2-real-sample.json`)**
+   - Evaluated directly on **1,000 real open-access US Army ANSUR-II human subjects** (500 female + 500 male, SHA-256 verified against public NATICK/TR-15/007 CSVs, `8,000` evaluations + `120 × 100`-substep pattern-driven XPBD drops):
+     - **Outside Reference Benchmark (ATELIER vs Independent EN 13402-3 / ISO 8559-2 Body Chart):** Exact Size Agreement **`34.42%`** · Within ±1 Size Agreement **`83.69%`** · Cohen's **$\kappa = 0.215$** · Linear Weighted **$\kappa_w = 0.530$**
+     - **Internal Physics Ease Score (0–100):** Mean `87.38` (Median P50 `89`, P05 `77`, P95 `95`)
      - **Standing → Seated Optimal Size-Shift Rate:** **`34.38%`**
-     - **Residual RTW Critical-Tension Edge Cases:** `8.26%` transparently flagged for bespoke MTM CAD adjustment
-     - **Tailoring Cap Ease (`XXS–4XL`):** `3.39–3.40 cm` (`9/9` sizes pass AAMA round-trip DXF check)
-     - **Sewn Multi-Panel XPBD Stability:** **`100%`** (`120/120` drops, `5.78%` mean peak strain)
-     - **Literature-Backed Scenario Estimates (McKinsey/BoF 18–32% band, `0.85 kg CO₂e`/avoided parcel):** `−27.3%` mean size-return reduction · `0.076 kg CO₂e`/order · `7.6 metric tons CO₂e` / 100k orders (*clearly labeled as Scenario Estimates, not live A/B claims*).
-5. **Honest No-Key Photo Mode, Clean Live Telemetry, Clothsy AI v1 Proxy & 11.0 KB Shadow-DOM SDK**
-   - Without a BYOK key, local photo mode is transparently labeled **`Anatomical Fit & Tension Heatmap Overlay (Local CV Mode)`** (with articulated sleeves & seam-ease contours) and **never logs fake `tryon_completed` savings**.
-   - Live SQLite telemetry starts **clean at `0` events** (with an explicit, labeled `Load Sample Merchant Session` option), backed by SQLite WAL + `foreign_keys=ON` + `busy_timeout=5000` + `schema_migrations` + composite indexes, OOM-hardened rate-limiter (`MAX_RATE_LIMIT_BUCKETS = 2000`), and OpenAPI 3.1.0 (`GET /api/openapi.json`).
+     - **Organic Sleeve Cap Ease (`XXS–4XL`):** `2.72–4.02 cm` (`9/9` sizes pass AAMA `BLOCKS` + `INSERT` round-trip DXF)
+     - **Pattern-Driven XPBD Stability (`120 drops × 100 substeps`):** **`100%`** (`6.41%` mean peak strain across blazer `4.22%`, shirt `4.42%`, bias dress `3.49%`, bifurcated trouser `13.52%`)
+     - **Literature-Backed Scenario Estimates (McKinsey/BoF 18–32% band on well-matched sizes; `0%` on poor fits; `0.85 kg CO₂e`/avoided return parcel):** `−17.4%` cohort-wide mean size-return reduction (`−19%` to `−22%` on tailored/adaptive blocks) · `0.049 kg CO₂e`/order · `4.9 metric tons CO₂e` / 100k orders (*clearly labeled as Scenario Estimates, not live retail A/B claims*).
+5. **Honest No-Key Photo Mode, Measurement Provenance, Clean Live Telemetry & 11 KB Shadow-DOM SDK**
+   - Without a BYOK key, local photo mode runs transparently as **`Anatomical Fit & Tension Heatmap Overlay (Local CV Mode)`** and never logs fake `tryon_completed` savings.
+   - Displays an honest **Measurement Provenance Score** derived from input source (`DIRECT TAPE / ANSUR` vs `LOCAL CV ESTIMATE`) and size-margin clarity (never a hardcoded `98% CONF`), awards `0%` return reduction to poorly fitting sizes, and starts live SQLite telemetry clean at `0` events (with an explicit `Load Sample Merchant Session` loader).
 
 ---
 
@@ -58,15 +58,15 @@ Generative Virtual Try-On (VTON) models optimize for **photographic plausibility
 flowchart LR
   subgraph Client["Browser Atelier Studio (React 19 + Three.js WebGL)"]
     UI["Fitting Studio + 4-Step Guided Tour"]
-    XPBD["Sewn 5-Panel XPBD + Twill PBR + 3D Lapels"]
+    XPBD["Pattern-Driven XPBD + Twill PBR + Drafted 3D Lapels"]
     CV["MediaPipe 33-pt Pose + Sobel CV Overlay"]
-    CAD["AAMA D6673 Pattern Modal + DXF Verifier"]
+    CAD["AAMA D6673 Pattern Modal + BLOCKS/INSERT Verifier"]
   end
 
   subgraph Core["Isomorphic Physics & CAD Core (@atelier/core)"]
-    FIT["Anisotropic Fit Physics + ISO/EN 13402"]
-    SOLVER["Macklin XPBD + Spatial-Hash Self-Collision"]
-    PAT["Sewable Blocks + AAMA DXF R12 + Tech-Pack"]
+    FIT["Anisotropic Fit Physics + EN 13402-3 / ISO 8559"]
+    PAT["7-Piece Tailoring Blocks + AAMA BLOCKS+INSERT DXF"]
+    SOLVER["Macklin XPBD + Seam-Aware Spatial-Hash Self-Collision"]
     COL["CIEDE2000 Colorimetry + Scenario Impact"]
   end
 
@@ -83,6 +83,7 @@ flowchart LR
   end
 
   UI --> XPBD --> SOLVER
+  PAT --> SOLVER
   UI --> CV
   UI --> CAD --> PAT
   UI --> API
@@ -112,10 +113,10 @@ npm start
 
 ### Verification Suite & Cloud Deploy
 ```bash
-npm run validate:fit   # Runs 1,000 real ANSUR-II subjects (8,000 evals + 120 XPBD drops) -> VALIDATION_STUDY.md
+npm run validate:fit   # 1,000 real ANSUR-II subjects (8,000 evals + EN 13402 benchmark + 120×100 XPBD substeps)
 npm run typecheck      # Strict TypeScript (0 errors)
-npm run lint           # Biome linter (89 files, 0 diagnostics)
-npm test               # 11 test suites / 75 automated tests
+npm run lint           # Biome linter (91 files, 0 diagnostics)
+npm test               # 11 test suites / 77 automated tests
 npm run test:smoke     # Live production E2E smoke test + OpenAPI + SIGTERM check
 ```
 - **Docker:** `docker build -t atelier-fitos . && docker run -p 8787:8787 atelier-fitos`
