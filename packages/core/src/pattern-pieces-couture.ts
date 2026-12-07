@@ -83,7 +83,11 @@ export function buildFrontFacingPiece(params: {
  * Tailored Top Collar (straight grain) and separate Under Collar (45 deg true bias)
  * whose neck-attachment edge is drafted directly from the measured Front + Back neckline arc (< 0.1 cm match!).
  */
-export function buildCollarPieces(measuredHalfNeckArcCm: number, seamAllowanceCm: number): PatternPiece[] {
+export function buildCollarPieces(
+  measuredHalfNeckArcCm: number,
+  backNecklineArcCm: number,
+  seamAllowanceCm: number,
+): PatternPiece[] {
   // Solve horizontal span xSpan so the curved collar neck edge matches measuredHalfNeckArcCm to < 0.05 cm
   const curveDrop = 1.1;
   const collarNeckLen = (span: number) =>
@@ -107,6 +111,11 @@ export function buildCollarPieces(measuredHalfNeckArcCm: number, seamAllowanceCm
     { x: collarW, y: 0 },
   ];
   const topNeckArcCm = polylineLengthCm(topNeckPts);
+
+  // Locate exact shoulder-seam notch along the collar neck curve at distance backNecklineArcCm from CB fold (x = 0)
+  const shFrac = Math.max(0.2, Math.min(0.8, backNecklineArcCm / Math.max(1, topNeckArcCm)));
+  const shNotchX = Number((collarW * shFrac).toFixed(2));
+  const shNotchY = Number((shFrac <= 0.5 ? curveDrop * (1 - shFrac * 1.3) : curveDrop * 0.35 * (1 - (shFrac - 0.5) * 2)).toFixed(2));
 
   const topOutline: Point2D[] = [
     ...topNeckPts,
@@ -150,8 +159,11 @@ export function buildCollarPieces(measuredHalfNeckArcCm: number, seamAllowanceCm
         { x: collarW + 0.6, y: 3.0 },
       ],
     ],
-    drillPoints: [{ x: collarW * 0.5, y: 3.0 }],
-    notches: [makeNotch(collarW * 0.5, curveDrop * 0.35, 0, 0.6, 'CB_TOP_COLLAR')],
+    drillPoints: [{ x: shNotchX, y: 3.0 }],
+    notches: [
+      makeNotch(0, curveDrop, 0.0, 0.6, 'CB_TOP_COLLAR'),
+      makeNotch(shNotchX, shNotchY, 0.0, 0.6, 'TOP_COLLAR_SHOULDER'),
+    ],
     callouts: [{ label: `NECK ${topNeckArcCm.toFixed(1)}cm`, x: 3.5, y: topH - 1.5 }],
     seamMetrics: { necklineArcCm: topNeckArcCm },
     offsetX: 0,
@@ -179,8 +191,11 @@ export function buildCollarPieces(measuredHalfNeckArcCm: number, seamAllowanceCm
         { x: collarW + 0.4, y: 2.9 },
       ],
     ],
-    drillPoints: [{ x: collarW * 0.5, y: 2.9 }],
-    notches: [makeNotch(collarW * 0.5, curveDrop * 0.35, 0, 0.6, 'CB_UNDER_COLLAR')],
+    drillPoints: [{ x: shNotchX, y: 2.9 }],
+    notches: [
+      makeNotch(0, curveDrop, 0.0, 0.6, 'CB_UNDER_COLLAR'),
+      makeNotch(shNotchX, shNotchY, 0.0, 0.6, 'UNDER_COLLAR_SHOULDER'),
+    ],
     callouts: [{ label: `BIAS 45 DEG - ${underNeckArcCm.toFixed(1)}cm`, x: 2.5, y: underH - 1.5 }],
     seamMetrics: { necklineArcCm: underNeckArcCm },
     offsetX: 0,

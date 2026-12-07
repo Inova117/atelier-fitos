@@ -55,7 +55,7 @@ export function buildBodicePiece(params: {
     seatedMode,
   } = params;
 
-  // On tailored lapel fronts, place Center-Front line at x = 6.0 cm so the real ~8.2 cm notched lapel
+  // On tailored lapel fronts, place Center-Front line at x = 6.0 cm so the size-graded notched lapel (~8.6 cm at Size M)
   // extends cleanly outward past the roll line in positive pattern coordinates (x >= 0.5 cm).
   const cfLineX = isFront && isTailoredLapel ? 6.0 : 0.0;
   const buttonStandX = isFront && isTailoredLapel ? cfLineX - 2.0 : 0.0;
@@ -78,8 +78,10 @@ export function buildBodicePiece(params: {
     ).toFixed(2),
   );
 
+  // Realistic Savile Row back-shoulder fullness (+0.8 cm eased into front shoulder seam for scapular contour)
+  const shoulderEaseCm = !isFront ? 0.8 : 0.0;
   const pNeckSh: Point2D = { x: cfLineX + neckW, y: 0 };
-  const pShoulderTip: Point2D = { x: cfLineX + halfShoulder, y: shoulderDrop };
+  const pShoulderTip: Point2D = { x: Number((cfLineX + halfShoulder + shoulderEaseCm).toFixed(2)), y: shoulderDrop };
   const pUnderarm: Point2D = { x: cfLineX + quarterChest, y: armscyeY };
   const pWaistSide: Point2D = { x: cfLineX + quarterWaist + 2.2, y: waistY };
   const pHemSide: Point2D = { x: cfLineX + quarterHip, y: sideHemY };
@@ -91,7 +93,7 @@ export function buildBodicePiece(params: {
 
   const armholeCurve = sampleCubicBezier(
     pShoulderTip,
-    { x: cfLineX + halfShoulder - (isFront ? 2.1 : 1.0), y: armscyeY * 0.56 },
+    { x: cfLineX + halfShoulder + shoulderEaseCm * 0.5 - (isFront ? 2.1 : 1.0), y: armscyeY * 0.56 },
     { x: cfLineX + quarterChest - (isFront ? 3.8 : 2.5), y: armscyeY },
     pUnderarm,
     14,
@@ -113,10 +115,20 @@ export function buildBodicePiece(params: {
   );
   const necklineArcCm = polylineLengthCm([neckStart, ...neckCurve]);
 
-  // Real ~8.2 cm wide notched lapel extending outward past the roll line on tailored fronts
-  const pLapelPeak: Point2D = { x: 0.6, y: Number((neckDrop + 5.6).toFixed(2)) };
-  const pNotchInner: Point2D = { x: 3.3, y: Number((neckDrop + 3.2).toFixed(2)) };
-  const pGorgeOuter: Point2D = { x: 2.5, y: Number((neckDrop + 0.9).toFixed(2)) };
+  // Size-graded notched lapel (~8.6 cm at Size M, scaling proportionally with shoulder & waist grade)
+  const sizeScale = Math.max(0.86, Math.min(1.18, halfShoulder / 21.75));
+  const pLapelPeak: Point2D = {
+    x: Number(Math.max(0.2, cfLineX - 5.4 * sizeScale).toFixed(2)),
+    y: Number((neckDrop + 5.6 * sizeScale).toFixed(2)),
+  };
+  const pNotchInner: Point2D = {
+    x: Number((cfLineX - 2.7 * sizeScale).toFixed(2)),
+    y: Number((neckDrop + 3.2 * sizeScale).toFixed(2)),
+  };
+  const pGorgeOuter: Point2D = {
+    x: Number((cfLineX - 3.5 * sizeScale).toFixed(2)),
+    y: Number((neckDrop + 0.9 * sizeScale).toFixed(2)),
+  };
 
   // Measure perpendicular distance from pLapelPeak to roll line (pRollTop -> pBreak) for exact lapel width
   const rdx = pBreak.x - pRollTop.x;

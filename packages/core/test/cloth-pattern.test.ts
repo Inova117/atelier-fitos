@@ -290,9 +290,15 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
       const measuredHalfNeck = (front.seamMetrics.necklineArcCm ?? 0) + (back.seamMetrics.necklineArcCm ?? 0);
       expect(Math.abs((topCollar.seamMetrics.necklineArcCm ?? 0) - measuredHalfNeck)).toBeLessThan(0.2);
       expect(Math.abs((underCollar.seamMetrics.necklineArcCm ?? 0) - measuredHalfNeck)).toBeLessThan(0.2);
+      // Collar CB notch sits at fold edge (x=0) & shoulder-point notch aligns to back neckline
+      expect(topCollar.notches.find((n) => n.label === 'CB_TOP_COLLAR')?.position.x).toBe(0);
+      expect(topCollar.notches.some((n) => n.label === 'TOP_COLLAR_SHOULDER')).toBe(true);
 
       expect(Math.abs((front.seamMetrics.sideSeamCm ?? 0) - (back.seamMetrics.sideSeamCm ?? 0))).toBeLessThan(0.2);
-      expect(Math.abs((front.seamMetrics.shoulderSeamCm ?? 0) - (back.seamMetrics.shoulderSeamCm ?? 0))).toBeLessThan(0.2);
+      // Authentic +0.8 cm Savile Row back-shoulder ease (back shoulder eased into front shoulder seam)
+      const shEase = (back.seamMetrics.shoulderSeamCm ?? 0) - (front.seamMetrics.shoulderSeamCm ?? 0);
+      expect(shEase).toBeGreaterThanOrEqual(0.6);
+      expect(shEase).toBeLessThanOrEqual(1.0);
       expect(Math.abs((topSl.seamMetrics.forearmSeamCm ?? 0) - (underSl.seamMetrics.forearmSeamCm ?? 0))).toBeLessThan(0.2);
       expect(Math.abs((topSl.seamMetrics.hindarmSeamCm ?? 0) - (underSl.seamMetrics.hindarmSeamCm ?? 0))).toBeLessThan(0.2);
 

@@ -166,9 +166,10 @@ export function generateGarmentPatternBlueprint(params: {
     }
 
     if (isTailoredLapel) {
-      // Exact measured front + back neckline length drives both top & under collar (< 0.1 cm match!)
+      // Exact measured front + back neckline length drives both top & under collar (< 0.1 cm match!),
+      // with CB notch at fold edge (x=0) and shoulder notch positioned at back.necklineArcCm!
       const measuredHalfNeckArcCm = Number((front.necklineArcCm + back.necklineArcCm).toFixed(2));
-      pieces.push(...buildCollarPieces(measuredHalfNeckArcCm, seamAllowanceCm));
+      pieces.push(...buildCollarPieces(measuredHalfNeckArcCm, back.necklineArcCm, seamAllowanceCm));
     }
   }
 
