@@ -147,14 +147,14 @@ export function PatternBlueprintModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span className="kicker">INDUSTRIAL 2D FLAT PATTERN BLOCK · ALDRICH / MÜLLER CAD</span>
+              <span className="kicker">AAMA / ASTM D6673 FLAT PATTERN BLOCKS · ALDRICH / MÜLLER CAD</span>
               <span
                 className={`strain-badge ${dxfValidation.valid ? 'strain-optimal_drape' : 'strain-critical_tension'}`}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
                 <CheckCircle2 size={11} />
                 {dxfValidation.valid
-                  ? `DXF R12 VERIFIED · ${dxfValidation.entityCount} ENTITIES · Δ${dxfValidation.areaDeltaPct}%`
+                  ? `AAMA DXF VERIFIED · ${dxfValidation.entityCount} ENTITIES · ${dxfValidation.notchCount} NOTCHES · Δ${dxfValidation.areaDeltaPct}%`
                   : `DXF CHECK FAILED (${dxfValidation.errors.length})`}
               </span>
             </div>
@@ -163,7 +163,8 @@ export function PatternBlueprintModal({
             </h2>
             <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
               {garment.sku} · SIZE {size} · {lengthVariant.toUpperCase()} · {postureMode.toUpperCase()} · SA{' '}
-              {blueprint.seamAllowanceCm} CM · AC1009 MM ROUND-TRIP PASS
+              {blueprint.seamAllowanceCm} CM
+              {blueprint.sleeveCapEaseCm !== null ? ` · SLEEVE CAP EASE +${blueprint.sleeveCapEaseCm} CM` : ''}
             </div>
           </div>
 
@@ -254,6 +255,18 @@ export function PatternBlueprintModal({
                     strokeWidth="0.28"
                   />
                 ))}
+                {p.internalLines.map(([a, b], idx) => (
+                  <line
+                    key={`${p.id}-int-${idx}`}
+                    x1={a.x + p.offsetX}
+                    y1={a.y + p.offsetY}
+                    x2={b.x + p.offsetX}
+                    y2={b.y + p.offsetY}
+                    stroke="#5A5852"
+                    strokeWidth="0.18"
+                    strokeDasharray="0.9,0.6"
+                  />
+                ))}
                 <line
                   x1={p.grainline[0].x + p.offsetX}
                   y1={p.grainline[0].y + p.offsetY}
@@ -263,12 +276,25 @@ export function PatternBlueprintModal({
                   strokeWidth="0.24"
                 />
                 {p.notches.map((n, idx) => (
-                  <circle
+                  <line
                     key={`${p.id}-n-${idx}`}
-                    cx={n.x + p.offsetX}
-                    cy={n.y + p.offsetY}
-                    r="0.48"
-                    fill="#141413"
+                    x1={n.position.x + p.offsetX}
+                    y1={n.position.y + p.offsetY}
+                    x2={n.inwardTip.x + p.offsetX}
+                    y2={n.inwardTip.y + p.offsetY}
+                    stroke="#141413"
+                    strokeWidth="0.42"
+                  />
+                ))}
+                {p.drillPoints.map((dp, idx) => (
+                  <circle
+                    key={`${p.id}-dp-${idx}`}
+                    cx={dp.x + p.offsetX}
+                    cy={dp.y + p.offsetY}
+                    r="0.42"
+                    fill="none"
+                    stroke="#A33B2E"
+                    strokeWidth="0.22"
                   />
                 ))}
                 <text
@@ -322,12 +348,13 @@ export function PatternBlueprintModal({
             style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 10, color: 'var(--ink-secondary)' }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Layers size={12} /> LAYERS ({dxfValidation.layersFound.length}/5):
+              <Layers size={12} /> AAMA D6673 ({dxfValidation.layersFound.length}/7):
             </span>
-            <span style={{ color: '#141413' }}>— SEAM_LINE</span>
-            <span style={{ color: '#6C6A64' }}>-- CUT_LINE_15MM</span>
-            <span style={{ color: '#A33B2E' }}>△ DARTS</span>
-            <span style={{ color: '#3B624C' }}>↕ GRAINLINE</span>
+            <span style={{ color: '#141413' }}>— L14 SEW</span>
+            <span style={{ color: '#6C6A64' }}>-- L1 CUT 15MM</span>
+            <span style={{ color: '#141413' }}>| L4 NOTCH ({dxfValidation.notchCount})</span>
+            <span style={{ color: '#A33B2E' }}>△ L8 DART / L13 DRILL</span>
+            <span style={{ color: '#3B624C' }}>↕ L7 GRAIN</span>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

@@ -2,12 +2,14 @@ import { applyLengthVariant, computeEffectiveBodyDimensions } from './fit-mechan
 import {
   offsetClosedPolyline,
   polygonAreaCm2,
+  polylineLengthCm,
   sampleCubicBezier,
   type PatternBlueprint,
   type PatternDart,
   type PatternPiece,
   type Point2D,
 } from './pattern-geometry.js';
+import { buildCollarPiece, buildSleevePiece, buildTrouserPanel, makeNotch } from './pattern-pieces-aux.js';
 import type {
   AnthropometricProfile,
   GarmentSpec,
@@ -20,97 +22,166 @@ export type {
   PatternBlueprint,
   PatternCallout,
   PatternDart,
+  PatternNotch,
   PatternPiece,
   Point2D,
 } from './pattern-geometry.js';
-export { offsetClosedPolyline, polygonAreaCm2, sampleCubicBezier } from './pattern-geometry.js';
+export {
+  offsetClosedPolyline,
+  polygonAreaCm2,
+  polylineLengthCm,
+  sampleCubicBezier,
+} from './pattern-geometry.js';
 
 function buildBodicePiece(params: {
   id: string;
   title: string;
   isFront: boolean;
+  isTailoredLapel: boolean;
   halfShoulder: number;
   quarterChest: number;
   quarterWaist: number;
   quarterHip: number;
+  armscyeDepthCm: number;
   lengthCm: number;
   seamAllowanceCm: number;
   grainAngleDeg: number;
+  seatedBackHemReductionCm: number;
   seatedMode: boolean;
-}): PatternPiece {
+}): { piece: PatternPiece; armholeArcCm: number } {
   const {
     id,
     title,
     isFront,
+    isTailoredLapel,
     halfShoulder,
     quarterChest,
     quarterWaist,
     quarterHip,
+    armscyeDepthCm,
     lengthCm,
     seamAllowanceCm,
     grainAngleDeg,
+    seatedBackHemReductionCm,
     seatedMode,
   } = params;
 
+  const cfX = isFront && isTailoredLapel ? 2.0 : 0.0;
   const neckW = Number((halfShoulder * 0.36).toFixed(2));
-  const neckDrop = isFront ? 8.2 : 2.6;
+  const neckDrop = isFront ? 8.0 : 2.5;
   const shoulderDrop = 2.8;
-  const armscyeY = Number(Math.min(lengthCm * 0.36, 22.5).toFixed(2));
+  const armscyeY = Number(armscyeDepthCm.toFixed(2));
   const waistY = Number((lengthCm * 0.57).toFixed(2));
+  // Seated wheelchair biomechanics: shorten back hem (-4 to -6 cm) so wearer never sits on bunched wool
   const hemY = Number(
-    (isFront && seatedMode ? Math.max(46, lengthCm - 4.5) : !isFront && seatedMode ? lengthCm + 3.0 : lengthCm).toFixed(2),
+    (
+      seatedMode
+        ? isFront
+          ? Math.max(46, lengthCm - 3.5)
+          : Math.max(45, lengthCm - seatedBackHemReductionCm)
+        : lengthCm
+    ).toFixed(2),
   );
 
-  const pNeckCF: Point2D = { x: 0, y: neckDrop };
-  const pNeckSh: Point2D = { x: neckW, y: 0 };
-  const pShoulderTip: Point2D = { x: halfShoulder, y: shoulderDrop };
-  const pUnderarm: Point2D = { x: quarterChest, y: armscyeY };
-  const pWaistSide: Point2D = { x: quarterWaist + 2.2, y: waistY }; // +2.2cm dart intake
-  const pHemSide: Point2D = { x: quarterHip, y: hemY };
-  const pHemCF: Point2D = { x: 0, y: hemY };
+  const pNeckSh: Point2D = { x: cfX + neckW, y: 0 };
+  const pShoulderTip: Point2D = { x: cfX + halfShoulder, y: shoulderDrop };
+  const pUnderarm: Point2D = { x: cfX + quarterChest, y: armscyeY };
+  const pWaistSide: Point2D = { x: cfX + quarterWaist + 2.2, y: waistY };
+  const pHemSide: Point2D = { x: cfX + quarterHip, y: hemY };
+  const pHemEdge: Point2D = { x: 0, y: hemY };
+
+  const armholeCurve = sampleCubicBezier(
+    pShoulderTip,
+    { x: cfX + halfShoulder - (isFront ? 1.8 : 0.9), y: armscyeY * 0.52 },
+    { x: cfX + quarterChest - (isFront ? 3.2 : 2.1), y: armscyeY },
+    pUnderarm,
+    14,
+  );
+  const armholeArcCm = polylineLengthCm([pShoulderTip, ...armholeCurve]);
+
+  const topFrontEdge: Point2D[] =
+    isFront && isTailoredLapel
+      ? [
+          { x: 0, y: waistY - 5.5 },
+          { x: 0.4, y: neckDrop + 4.8 },
+          { x: cfX + 1.8, y: neckDrop + 2.6 },
+          { x: cfX + 0.3, y: neckDrop + 0.8 },
+          ...sampleCubicBezier(
+            { x: cfX + 0.3, y: neckDrop + 0.8 },
+            { x: cfX + neckW * 0.58, y: neckDrop * 0.95 },
+            { x: cfX + neckW, y: neckDrop * 0.5 },
+            pNeckSh,
+            8,
+          ),
+        ]
+      : [
+          { x: 0, y: neckDrop },
+          ...sampleCubicBezier(
+            { x: 0, y: neckDrop },
+            { x: neckW * 0.58, y: neckDrop },
+            { x: neckW, y: neckDrop * 0.55 },
+            pNeckSh,
+            8,
+          ),
+        ];
 
   const outline: Point2D[] = [
-    pNeckCF,
-    ...sampleCubicBezier(pNeckCF, { x: neckW * 0.58, y: neckDrop }, { x: neckW, y: neckDrop * 0.55 }, pNeckSh, 8),
+    ...topFrontEdge,
     pShoulderTip,
-    ...sampleCubicBezier(
-      pShoulderTip,
-      { x: halfShoulder - (isFront ? 1.8 : 0.8), y: armscyeY * 0.52 },
-      { x: quarterChest - (isFront ? 3.4 : 2.2), y: armscyeY },
-      pUnderarm,
-      12,
-    ),
+    ...armholeCurve,
     ...sampleCubicBezier(
       pUnderarm,
-      { x: quarterChest - 0.6, y: (armscyeY + waistY) * 0.5 },
+      { x: cfX + quarterChest - 0.6, y: (armscyeY + waistY) * 0.5 },
       { x: pWaistSide.x + 0.4, y: waistY - 4 },
       pWaistSide,
       8,
     ),
     ...sampleCubicBezier(
       pWaistSide,
-      { x: quarterHip - 0.5, y: (waistY + hemY) * 0.45 },
-      { x: quarterHip, y: hemY - 6 },
+      { x: cfX + quarterHip - 0.5, y: (waistY + hemY) * 0.45 },
+      { x: cfX + quarterHip, y: hemY - 6 },
       pHemSide,
       8,
     ),
-    pHemCF,
+    pHemEdge,
   ];
 
-  const dartX = Number((quarterWaist * 0.46).toFixed(2));
+  const dartX = Number((cfX + quarterWaist * 0.46).toFixed(2));
+  const dartApex: Point2D = { x: dartX, y: Number((armscyeY + 4.5).toFixed(2)) };
   const darts: PatternDart[] = [
     {
       label: isFront ? 'FRONT WAIST DART (2.2 cm)' : 'BACK CONTOUR DART (2.0 cm)',
       leftLeg: { x: dartX - 1.1, y: waistY },
-      apex: { x: dartX, y: armscyeY + 4.5 },
+      apex: dartApex,
       rightLeg: { x: dartX + 1.1, y: waistY },
     },
   ];
 
-  const maxW = Number(Math.max(quarterChest, quarterHip, halfShoulder).toFixed(1));
-  const grainX = Number((maxW * 0.34).toFixed(1));
+  const internalLines: Array<[Point2D, Point2D]> = [];
+  const drillPoints: Point2D[] = [dartApex];
+  if (isFront && isTailoredLapel) {
+    internalLines.push(
+      [
+        { x: cfX, y: neckDrop + 1 },
+        { x: cfX, y: hemY },
+      ],
+      [
+        { x: cfX + neckW - 1.5, y: 0.8 },
+        { x: cfX, y: waistY - 5.5 },
+      ],
+      [
+        { x: cfX + quarterWaist * 0.28, y: waistY + 8.5 },
+        { x: cfX + quarterWaist * 0.78, y: waistY + 8.5 },
+      ],
+    );
+    drillPoints.push({ x: cfX, y: waistY - 5.5 }, { x: cfX, y: waistY + 2.5 });
+  }
 
-  return {
+  const maxW = Number((cfX + Math.max(quarterChest, quarterHip, halfShoulder)).toFixed(1));
+  const grainX = Number((cfX + (maxW - cfX) * 0.34).toFixed(1));
+  const armNotchPt = armholeCurve[Math.floor(armholeCurve.length * 0.58)];
+
+  const piece: PatternPiece = {
     id,
     title,
     cutQuantity: isFront ? 'CUT 2 (MIRRORED)' : 'CUT 1 ON FOLD',
@@ -131,153 +202,25 @@ function buildBodicePiece(params: {
     seamOutline: outline,
     cutOutline: offsetClosedPolyline(outline, seamAllowanceCm),
     darts,
+    internalLines,
+    drillPoints,
     notches: [
-      { x: halfShoulder - 0.8, y: armscyeY * 0.65 },
-      pWaistSide,
+      makeNotch(armNotchPt.x, armNotchPt.y, -0.7, 0.0, isFront ? 'FRONT_ARMSCYE' : 'BACK_ARMSCYE'),
+      makeNotch(pWaistSide.x, pWaistSide.y, -0.7, 0.0, 'WAIST_BALANCE'),
+      makeNotch(pNeckSh.x, pNeckSh.y, 0.0, 0.7, 'NECK_SHOULDER'),
     ],
     callouts: [
-      { label: `CH/4 ${quarterChest.toFixed(1)}cm`, x: quarterChest * 0.5, y: armscyeY + 2.5 },
-      { label: `WA/4 ${quarterWaist.toFixed(1)}cm`, x: quarterWaist * 0.5, y: waistY - 1.5 },
-      { label: `LEN ${hemY.toFixed(1)}cm`, x: 2.0, y: hemY - 3.0 },
+      { label: `CH/4 ${quarterChest.toFixed(1)}cm`, x: cfX + quarterChest * 0.44, y: armscyeY + 2.5 },
+      { label: `WA/4 ${quarterWaist.toFixed(1)}cm`, x: cfX + quarterWaist * 0.44, y: waistY - 1.5 },
+      { label: `LEN ${hemY.toFixed(1)}cm`, x: cfX + 1.5, y: hemY - 3.0 },
     ],
     offsetX: 0,
     offsetY: 0,
   };
+
+  return { piece, armholeArcCm };
 }
 
-function buildSleevePiece(
-  sleeveLengthCm: number,
-  bicepWidthCm: number,
-  seamAllowanceCm: number,
-): PatternPiece {
-  const halfBicep = Number((bicepWidthCm * 0.5).toFixed(2));
-  const halfCuff = Number((bicepWidthCm * 0.34).toFixed(2));
-  const capH = 14.5;
-
-  const pLeftArm: Point2D = { x: 0, y: capH };
-  const pCrown: Point2D = { x: halfBicep, y: 0 };
-  const pRightArm: Point2D = { x: bicepWidthCm, y: capH };
-  const pRightCuff: Point2D = { x: halfBicep + halfCuff, y: sleeveLengthCm };
-  const pLeftCuff: Point2D = { x: halfBicep - halfCuff, y: sleeveLengthCm };
-
-  const outline: Point2D[] = [
-    pLeftArm,
-    ...sampleCubicBezier(pLeftArm, { x: halfBicep * 0.35, y: capH }, { x: halfBicep * 0.45, y: 0 }, pCrown, 10),
-    ...sampleCubicBezier(
-      pCrown,
-      { x: halfBicep * 1.55, y: 0 },
-      { x: bicepWidthCm - halfBicep * 0.35, y: capH },
-      pRightArm,
-      10,
-    ),
-    pRightCuff,
-    pLeftCuff,
-  ];
-
-  return {
-    id: 'sleeve',
-    title: 'TAILORED SLEEVE',
-    cutQuantity: 'CUT 2 (L/R)',
-    widthCm: bicepWidthCm,
-    heightCm: sleeveLengthCm,
-    seamAllowanceCm,
-    grainAngleDeg: 0,
-    grainline: [
-      { x: halfBicep, y: capH + 4 },
-      { x: halfBicep, y: sleeveLengthCm - 8 },
-    ],
-    seamOutline: outline,
-    cutOutline: offsetClosedPolyline(outline, seamAllowanceCm),
-    darts: [],
-    notches: [pCrown, { x: halfBicep * 0.4, y: capH * 0.6 }],
-    callouts: [
-      { label: `BICEP ${bicepWidthCm.toFixed(1)}cm`, x: halfBicep - 6, y: capH + 3 },
-      { label: `SLEEVE ${sleeveLengthCm.toFixed(1)}cm`, x: halfBicep - 7, y: sleeveLengthCm - 4 },
-    ],
-    offsetX: 0,
-    offsetY: 0,
-  };
-}
-
-function buildTrouserPanel(params: {
-  id: string;
-  title: string;
-  isFront: boolean;
-  quarterWaist: number;
-  quarterHip: number;
-  outseamCm: number;
-  seamAllowanceCm: number;
-  seatedMode: boolean;
-}): PatternPiece {
-  const { id, title, isFront, quarterWaist, quarterHip, outseamCm, seamAllowanceCm, seatedMode } = params;
-  const riseY = Number((isFront ? 27.5 : seatedMode ? 33.5 : 29.5).toFixed(1));
-  const crotchExt = isFront ? 5.2 : 8.4;
-  const waistW = quarterWaist + (isFront ? 3.5 : 2.5); // pleats / back dart
-  const totalW = Number((quarterHip + crotchExt).toFixed(1));
-  const hemHalf = Number((quarterHip * 0.88).toFixed(1));
-
-  const pWaistInner: Point2D = { x: crotchExt, y: isFront ? 1.5 : 0 };
-  const pWaistOuter: Point2D = { x: crotchExt + waistW, y: 1.0 };
-  const pHipOuter: Point2D = { x: totalW, y: riseY };
-  const pHemOuter: Point2D = { x: crotchExt + hemHalf, y: outseamCm };
-  const pHemInner: Point2D = { x: crotchExt * 0.55, y: outseamCm };
-  const pCrotchTip: Point2D = { x: 0, y: riseY };
-
-  const outline: Point2D[] = [
-    pWaistInner,
-    pWaistOuter,
-    ...sampleCubicBezier(pWaistOuter, { x: totalW, y: riseY * 0.4 }, { x: totalW, y: riseY * 0.78 }, pHipOuter, 8),
-    pHemOuter,
-    pHemInner,
-    ...sampleCubicBezier(
-      pHemInner,
-      { x: crotchExt * 0.35, y: (riseY + outseamCm) * 0.5 },
-      { x: 0.4, y: riseY + 8 },
-      pCrotchTip,
-      10,
-    ),
-    ...sampleCubicBezier(pCrotchTip, { x: crotchExt * 0.88, y: riseY }, { x: crotchExt, y: riseY * 0.52 }, pWaistInner, 10),
-  ];
-
-  const grainX = Number((crotchExt + quarterHip * 0.45).toFixed(1));
-  return {
-    id,
-    title,
-    cutQuantity: 'CUT 2 (MIRRORED)',
-    widthCm: totalW,
-    heightCm: outseamCm,
-    seamAllowanceCm,
-    grainAngleDeg: 0,
-    grainline: [
-      { x: grainX, y: riseY + 4 },
-      { x: grainX, y: outseamCm - 12 },
-    ],
-    seamOutline: outline,
-    cutOutline: offsetClosedPolyline(outline, seamAllowanceCm),
-    darts: isFront
-      ? []
-      : [
-          {
-            label: 'BACK WAIST DART (2.5 cm)',
-            leftLeg: { x: crotchExt + waistW * 0.42, y: 0.8 },
-            apex: { x: crotchExt + waistW * 0.46, y: 13.5 },
-            rightLeg: { x: crotchExt + waistW * 0.52, y: 0.8 },
-          },
-        ],
-    notches: [pHipOuter, { x: pHemInner.x, y: riseY + (outseamCm - riseY) * 0.45 }],
-    callouts: [
-      { label: `RISE ${riseY}cm`, x: crotchExt + 2, y: riseY - 2 },
-      { label: `OUTSEAM ${outseamCm.toFixed(1)}cm`, x: grainX - 8, y: outseamCm - 5 },
-    ],
-    offsetX: 0,
-    offsetY: 0,
-  };
-}
-
-/**
- * Generates an industrial flat 2D sewing pattern blueprint directly from anthropometric
- * measurements, garment grading, ease mechanics, and standing/seated posture mode.
- */
 export function generateGarmentPatternBlueprint(params: {
   garment: GarmentSpec;
   profile: AnthropometricProfile;
@@ -293,11 +236,18 @@ export function generateGarmentPatternBlueprint(params: {
   const effBody = computeEffectiveBodyDimensions(profile, postureMode);
   const gDims = applyLengthVariant(garment.grading[size], lengthVariant);
   const grainAngleDeg = garment.fabric.construction === 'bias-cut' ? 45 : 0;
+  const isTailoredLapel =
+    garment.croquisType === 'blazer' || garment.croquisType === 'coat' || garment.croquisType === 'trench';
 
   const pieces: PatternPiece[] = [];
+  let armholeArcCm: number | null = null;
+  let sleeveCapArcCm: number | null = null;
+  let sleeveCapEaseCm: number | null = null;
+
   if (garment.category === 'trouser') {
     const qWaist = Math.max(gDims.waistCm, effBody.waistCm + 2) / 4;
     const qHip = Math.max(gDims.hipCm, effBody.hipCm + 6) / 4;
+    const baseRiseCm = Number((23.5 + (gDims.hipCm - 88) * 0.14).toFixed(1));
     pieces.push(
       buildTrouserPanel({
         id: 'front-trouser',
@@ -305,6 +255,8 @@ export function generateGarmentPatternBlueprint(params: {
         isFront: true,
         quarterWaist: qWaist,
         quarterHip: qHip,
+        baseRiseCm,
+        trouserBackRiseGainCm: effBody.trouserBackRiseGainCm,
         outseamCm: gDims.lengthCm,
         seamAllowanceCm,
         seatedMode,
@@ -315,7 +267,9 @@ export function generateGarmentPatternBlueprint(params: {
         isFront: false,
         quarterWaist: qWaist,
         quarterHip: qHip + 1.5,
-        outseamCm: gDims.lengthCm + (seatedMode ? 3.5 : 1.0),
+        baseRiseCm,
+        trouserBackRiseGainCm: effBody.trouserBackRiseGainCm,
+        outseamCm: gDims.lengthCm + (seatedMode ? effBody.trouserBackRiseGainCm : 1.0),
         seamAllowanceCm,
         seatedMode,
       }),
@@ -325,39 +279,56 @@ export function generateGarmentPatternBlueprint(params: {
     const qChest = gDims.chestCm / 4;
     const qWaist = gDims.waistCm / 4;
     const qHip = gDims.hipCm / 4;
+    const armscyeDepthCm = Math.max(17.5, Math.min(26.5, 17.4 + (gDims.chestCm - 80) * 0.14));
 
-    pieces.push(
-      buildBodicePiece({
-        id: 'front-bodice',
-        title: 'FRONT BODICE',
-        isFront: true,
-        halfShoulder,
-        quarterChest: qChest + 0.8,
-        quarterWaist: qWaist + 0.6,
-        quarterHip: qHip + 0.8,
-        lengthCm: gDims.lengthCm,
-        seamAllowanceCm,
-        grainAngleDeg,
-        seatedMode,
-      }),
-      buildBodicePiece({
-        id: 'back-bodice',
-        title: 'BACK BODICE',
-        isFront: false,
-        halfShoulder,
-        quarterChest: qChest - 0.8,
-        quarterWaist: qWaist - 0.6,
-        quarterHip: qHip - 0.8,
-        lengthCm: gDims.lengthCm,
-        seamAllowanceCm,
-        grainAngleDeg,
-        seatedMode,
-      }),
-    );
+    const front = buildBodicePiece({
+      id: 'front-bodice',
+      title: isTailoredLapel ? 'FRONT BODICE + LAPEL' : 'FRONT BODICE',
+      isFront: true,
+      isTailoredLapel,
+      halfShoulder,
+      quarterChest: qChest + 0.8,
+      quarterWaist: qWaist + 0.6,
+      quarterHip: qHip + 0.8,
+      armscyeDepthCm,
+      lengthCm: gDims.lengthCm,
+      seamAllowanceCm,
+      grainAngleDeg,
+      seatedBackHemReductionCm: effBody.seatedBackHemReductionCm,
+      seatedMode,
+    });
+    const back = buildBodicePiece({
+      id: 'back-bodice',
+      title: 'BACK BODICE',
+      isFront: false,
+      isTailoredLapel: false,
+      halfShoulder,
+      quarterChest: qChest - 0.8,
+      quarterWaist: qWaist - 0.6,
+      quarterHip: qHip - 0.8,
+      armscyeDepthCm,
+      lengthCm: gDims.lengthCm,
+      seamAllowanceCm,
+      grainAngleDeg,
+      seatedBackHemReductionCm: effBody.seatedBackHemReductionCm,
+      seatedMode,
+    });
+
+    pieces.push(front.piece, back.piece);
+    armholeArcCm = Number((front.armholeArcCm + back.armholeArcCm).toFixed(2));
 
     if (gDims.sleeveCm > 0 && garment.croquisType !== 'dress') {
-      const bicepWidthCm = Number((effBody.chestCm * 0.36 + 5.5).toFixed(1));
-      pieces.push(buildSleevePiece(gDims.sleeveCm, bicepWidthCm, seamAllowanceCm));
+      // Proportional tailored bicep derived from armhole arc (Aldrich/Müller block ratio ~0.78× armhole)
+      // guarantees realistic 2.5–4.5 cm sleeve cap ease across ALL graded sizes XXS–4XL
+      const bicepWidthCm = Number(Math.max(28.5, armholeArcCm * 0.78).toFixed(1));
+      const sl = buildSleevePiece(gDims.sleeveCm, bicepWidthCm, armholeArcCm, seamAllowanceCm);
+      sleeveCapArcCm = sl.sleeveCapArcCm;
+      sleeveCapEaseCm = Number((sleeveCapArcCm - armholeArcCm).toFixed(2));
+      pieces.push(sl.piece);
+    }
+
+    if (isTailoredLapel) {
+      pieces.push(buildCollarPiece(halfShoulder * 0.92, seamAllowanceCm));
     }
   }
 
@@ -389,6 +360,9 @@ export function generateGarmentPatternBlueprint(params: {
     sheetHeightCm: Number((maxHeight + topPad + pad + 6).toFixed(1)),
     totalPatternAreaM2,
     estimatedBoltMetersAt150Cm: Number((totalPatternAreaM2 / (1.5 * 0.82)).toFixed(2)),
+    armholeArcCm,
+    sleeveCapArcCm,
+    sleeveCapEaseCm,
     pieces,
   };
 }

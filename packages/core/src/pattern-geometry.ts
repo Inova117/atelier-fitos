@@ -10,6 +10,12 @@ export interface PatternDart {
   rightLeg: Point2D;
 }
 
+export interface PatternNotch {
+  position: Point2D;
+  inwardTip: Point2D;
+  label: string;
+}
+
 export interface PatternCallout {
   label: string;
   x: number;
@@ -28,10 +34,12 @@ export interface PatternPiece {
   seamOutline: Point2D[]; // closed polyline (cm)
   cutOutline: Point2D[]; // seamOutline offset outward by seamAllowanceCm
   darts: PatternDart[];
-  notches: Point2D[];
+  internalLines: Array<[Point2D, Point2D]>; // lapel roll line, CF line, pocket welt
+  drillPoints: Point2D[]; // button marks, dart apex drill points
+  notches: PatternNotch[];
   callouts: PatternCallout[];
-  offsetX: number; // layout origin X on drafting sheet (cm)
-  offsetY: number; // layout origin Y on drafting sheet (cm)
+  offsetX: number;
+  offsetY: number;
 }
 
 export interface PatternBlueprint {
@@ -47,6 +55,9 @@ export interface PatternBlueprint {
   sheetHeightCm: number;
   totalPatternAreaM2: number;
   estimatedBoltMetersAt150Cm: number;
+  armholeArcCm: number | null;
+  sleeveCapArcCm: number | null;
+  sleeveCapEaseCm: number | null;
   pieces: PatternPiece[];
 }
 
@@ -73,9 +84,14 @@ export function sampleCubicBezier(
   return pts;
 }
 
-/**
- * Compute outward seam-allowance offset polygon for a closed clockwise/CCW 2D polyline.
- */
+export function polylineLengthCm(pts: Point2D[]): number {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return Number(total.toFixed(2));
+}
+
 export function offsetClosedPolyline(points: Point2D[], marginCm: number): Point2D[] {
   const n = points.length;
   if (n < 3) return points;

@@ -2,6 +2,7 @@ import { polygonAreaCm2, type PatternBlueprint, type Point2D } from './pattern-g
 
 export interface DxfValidationReport {
   valid: boolean;
+  standard: 'AAMA/ASTM-D6673-R12';
   acadVersion: string | null;
   units: number | null;
   hasHeaderSection: boolean;
@@ -12,6 +13,8 @@ export interface DxfValidationReport {
   missingLayers: string[];
   entityCount: number;
   closedPolylineCount: number;
+  notchCount: number;
+  drillPointCount: number;
   lineCount: number;
   textCount: number;
   nanCoordinateCount: number;
@@ -21,7 +24,9 @@ export interface DxfValidationReport {
   errors: string[];
 }
 
-const REQUIRED_CAD_LAYERS = ['SEAM_LINE', 'CUT_LINE_15MM', 'DARTS', 'GRAINLINE', 'ANNOTATIONS'];
+// AAMA / ASTM D6673 standard apparel CAD layers:
+// 1=Boundary/Cut, 4=Notches, 7=Grainline, 8=Internals/Darts, 13=Drill Points, 14=Sew/Seam, 15=Text
+const REQUIRED_AAMA_LAYERS = ['1', '4', '7', '8', '13', '14', '15'];
 
 interface ParsedPolyline {
   layer: string;
@@ -30,9 +35,10 @@ interface ParsedPolyline {
 }
 
 /**
- * Industrial AutoCAD R12 ASCII DXF round-trip parser & geometric integrity verifier.
- * Independently parses raw DXF group-code/value pairs, checks sections, CAD layers,
- * closed polylines, NaN-free coordinates, and verifies cut-line area within ±1% of the 2D block.
+ * Industrial AAMA / ASTM D6673 AutoCAD R12 ASCII DXF round-trip parser & geometric verifier.
+ * Independently parses raw DXF group-code/value pairs, checks sections, AAMA layers,
+ * closed boundary/sew polylines, balance notches (Layer 4), drill points (Layer 13),
+ * NaN-free coordinates, and cut-line area agreement within ±1%.
  */
 export function validateDxfR12RoundTrip(
   dxfContent: string,
@@ -57,12 +63,15 @@ export function validateDxfR12RoundTrip(
   const layersSet = new Set<string>();
   const polylines: ParsedPolyline[] = [];
   let lineCount = 0;
+  let notchCount = 0;
+  let drillPointCount = 0;
   let textCount = 0;
   let nanCoordinateCount = 0;
 
   let currentSection: string | null = null;
   let inLayerTable = false;
-  let inPolyline = false;
+  let activeEntity: 'POLYLINE' | 'LINE' | 'POINT' | 'TEXT' | null = null;
+  let activeLayer = '0';
   let inVertex = false;
   let currentPoly: ParsedPolyline | null = null;
   let vx: number | null = null;
@@ -79,6 +88,19 @@ export function validateDxfR12RoundTrip(
     vx = null;
     vy = null;
     inVertex = false;
+  };
+
+  const flushSimpleEntity = () => {
+    if (activeEntity === 'LINE') {
+      lineCount += 1;
+      if (activeLayer === '4') notchCount += 1;
+    } else if (activeEntity === 'POINT') {
+      if (activeLayer === '13') drillPointCount += 1;
+    } else if (activeEntity === 'TEXT') {
+      textCount += 1;
+    }
+    activeEntity = null;
+    activeLayer = '0';
   };
 
   for (const { code, value } of pairs) {
@@ -100,15 +122,15 @@ export function validateDxfR12RoundTrip(
     }
     if (code === 0 && value === 'ENDSEC') {
       flushVertex();
+      flushSimpleEntity();
       currentSection = null;
       inLayerTable = false;
       continue;
     }
 
     if (currentSection === 'HEADER') {
-      if (code === 9) {
-        pendingHeaderVar = value;
-      } else if (pendingHeaderVar === '$ACADVER' && code === 1) {
+      if (code === 9) pendingHeaderVar = value;
+      else if (pendingHeaderVar === '$ACADVER' && code === 1) {
         acadVersion = value;
         pendingHeaderVar = null;
       } else if (pendingHeaderVar === '$INSUNITS' && code === 70) {
@@ -119,9 +141,8 @@ export function validateDxfR12RoundTrip(
     }
 
     if (currentSection === 'TABLES') {
-      if (code === 0 && value === 'LAYER') {
-        inLayerTable = true;
-      } else if (inLayerTable && code === 2) {
+      if (code === 0 && value === 'LAYER') inLayerTable = true;
+      else if (inLayerTable && code === 2) {
         layersSet.add(value);
         inLayerTable = false;
       }
@@ -132,20 +153,21 @@ export function validateDxfR12RoundTrip(
       if (code === 0) {
         flushVertex();
         if (value === 'POLYLINE') {
-          inPolyline = true;
+          flushSimpleEntity();
+          activeEntity = 'POLYLINE';
           currentPoly = { layer: '0', closed: false, pointsMm: [] };
-        } else if (value === 'VERTEX' && inPolyline) {
+        } else if (value === 'VERTEX' && activeEntity === 'POLYLINE') {
           inVertex = true;
           vx = null;
           vy = null;
-        } else if (value === 'SEQEND' && inPolyline && currentPoly) {
+        } else if (value === 'SEQEND' && activeEntity === 'POLYLINE' && currentPoly) {
           polylines.push(currentPoly);
-          inPolyline = false;
+          activeEntity = null;
           currentPoly = null;
-        } else if (value === 'LINE') {
-          lineCount += 1;
-        } else if (value === 'TEXT') {
-          textCount += 1;
+        } else if (value === 'LINE' || value === 'POINT' || value === 'TEXT') {
+          flushSimpleEntity();
+          activeEntity = value;
+          activeLayer = '0';
         }
         continue;
       }
@@ -153,27 +175,26 @@ export function validateDxfR12RoundTrip(
       if (inVertex) {
         if (code === 10) vx = Number.parseFloat(value);
         if (code === 20) vy = Number.parseFloat(value);
-      } else if (inPolyline && currentPoly) {
+      } else if (activeEntity === 'POLYLINE' && currentPoly) {
         if (code === 8) currentPoly.layer = value;
         if (code === 70) currentPoly.closed = (Number.parseInt(value, 10) & 1) === 1;
-      } else if (code === 10 || code === 20 || code === 11 || code === 21) {
-        const parsed = Number.parseFloat(value);
-        if (!Number.isFinite(parsed)) nanCoordinateCount += 1;
+      } else {
+        if (code === 8) activeLayer = value;
+        if (code === 10 || code === 20 || code === 11 || code === 21) {
+          if (!Number.isFinite(Number.parseFloat(value))) nanCoordinateCount += 1;
+        }
       }
     }
   }
 
   const layersFound = Array.from(layersSet);
-  const missingLayers = REQUIRED_CAD_LAYERS.filter((l) => !layersSet.has(l));
-
-  // Verify geometric cut-line area from parsed DXF millimeters (mm² -> m²; paired pieces × 2)
-  const cutPolylines = polylines.filter((p) => p.layer === 'CUT_LINE_15MM');
-  const seamPolylines = polylines.filter((p) => p.layer === 'SEAM_LINE');
+  const missingLayers = REQUIRED_AAMA_LAYERS.filter((l) => !layersSet.has(l));
+  const cutPolylines = polylines.filter((p) => p.layer === '1');
+  const sewPolylines = polylines.filter((p) => p.layer === '14');
   const closedPolylineCount = polylines.filter((p) => p.closed).length;
 
   let parsedCutAreaMm2 = 0;
   for (const poly of cutPolylines) {
-    // Convert mm coords to cm to reuse polygonAreaCm2, then double for paired garment cut pieces
     const ptsCm = poly.pointsMm.map((pt) => ({ x: pt.x / 10, y: pt.y / 10 }));
     parsedCutAreaMm2 += polygonAreaCm2(ptsCm) * 100 * 2;
   }
@@ -181,10 +202,7 @@ export function validateDxfR12RoundTrip(
   const parsedCutAreaM2 = Number((parsedCutAreaMm2 / 1_000_000).toFixed(2));
   const expectedCutAreaM2 = blueprint.totalPatternAreaM2;
   const areaDeltaPct = Number(
-    (
-      (Math.abs(parsedCutAreaM2 - expectedCutAreaM2) / Math.max(0.01, expectedCutAreaM2)) *
-      100
-    ).toFixed(2),
+    ((Math.abs(parsedCutAreaM2 - expectedCutAreaM2) / Math.max(0.01, expectedCutAreaM2)) * 100).toFixed(2),
   );
 
   const errors: string[] = [];
@@ -194,23 +212,22 @@ export function validateDxfR12RoundTrip(
   if (!hasEofTerminator) errors.push('Missing EOF terminator.');
   if (acadVersion !== 'AC1009') errors.push(`Unexpected $ACADVER: ${acadVersion ?? 'none'}`);
   if (units !== 4) errors.push(`Unexpected $INSUNITS (expected 4 mm): ${units ?? 'none'}`);
-  if (missingLayers.length > 0) errors.push(`Missing CAD layers: ${missingLayers.join(', ')}`);
+  if (missingLayers.length > 0) errors.push(`Missing AAMA/ASTM D6673 layers: ${missingLayers.join(', ')}`);
   if (nanCoordinateCount > 0) errors.push(`Detected ${nanCoordinateCount} non-finite coordinates.`);
-  if (cutPolylines.length !== blueprint.pieces.length || seamPolylines.length !== blueprint.pieces.length) {
-    errors.push(
-      `Expected ${blueprint.pieces.length} seam & cut polylines, parsed ${seamPolylines.length}/${cutPolylines.length}.`,
-    );
+  if (notchCount < 4) errors.push(`Expected >= 4 balance notches on AAMA Layer 4, found ${notchCount}.`);
+  if (cutPolylines.length !== blueprint.pieces.length || sewPolylines.length !== blueprint.pieces.length) {
+    errors.push(`Expected ${blueprint.pieces.length} cut & sew polylines, parsed ${cutPolylines.length}/${sewPolylines.length}.`);
   }
-  if (cutPolylines.some((p) => !p.closed) || seamPolylines.some((p) => !p.closed)) {
-    errors.push('One or more seam/cut polylines are not flagged closed (group 70 bit 1).');
+  if (cutPolylines.some((p) => !p.closed) || sewPolylines.some((p) => !p.closed)) {
+    errors.push('One or more boundary/sew polylines are not flagged closed.');
   }
   if (areaDeltaPct > 1.0) {
     errors.push(`Parsed cut area (${parsedCutAreaM2} m²) diverges by ${areaDeltaPct}% from blueprint (${expectedCutAreaM2} m²).`);
   }
 
-  const entityCount = polylines.length + lineCount + textCount;
   return {
     valid: errors.length === 0,
+    standard: 'AAMA/ASTM-D6673-R12',
     acadVersion,
     units,
     hasHeaderSection,
@@ -219,8 +236,10 @@ export function validateDxfR12RoundTrip(
     hasEofTerminator,
     layersFound,
     missingLayers,
-    entityCount,
+    entityCount: polylines.length + lineCount + drillPointCount + textCount,
     closedPolylineCount,
+    notchCount,
+    drillPointCount,
     lineCount,
     textCount,
     nanCoordinateCount,
