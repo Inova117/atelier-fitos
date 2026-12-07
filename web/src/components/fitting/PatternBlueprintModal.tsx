@@ -154,7 +154,7 @@ export function PatternBlueprintModal({
               >
                 <CheckCircle2 size={11} />
                 {dxfValidation.valid
-                  ? `AAMA DXF VERIFIED · ${dxfValidation.entityCount} ENTITIES · ${dxfValidation.notchCount} NOTCHES · Δ${dxfValidation.areaDeltaPct}%`
+                  ? `AAMA DXF VERIFIED · ${dxfValidation.blockCount} BLOCKS · ${dxfValidation.insertCount} INSERTS · ${dxfValidation.notchCount} NOTCHES · Δ${dxfValidation.areaDeltaPct}%`
                   : `DXF CHECK FAILED (${dxfValidation.errors.length})`}
               </span>
             </div>

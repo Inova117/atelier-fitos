@@ -22,6 +22,20 @@ export interface PatternCallout {
   y: number;
 }
 
+export interface PatternSeamMetrics {
+  sideSeamCm?: number;
+  shoulderSeamCm?: number;
+  armholeArcCm?: number;
+  sleeveCapArcCm?: number;
+  forearmSeamCm?: number;
+  hindarmSeamCm?: number;
+  outseamCm?: number;
+  inseamCm?: number;
+  waistFinishedCm?: number;
+  centerBackLengthCm?: number;
+  centerBackRiseCm?: number;
+}
+
 export interface PatternPiece {
   id: string;
   title: string;
@@ -34,10 +48,12 @@ export interface PatternPiece {
   seamOutline: Point2D[]; // closed polyline (cm)
   cutOutline: Point2D[]; // seamOutline offset outward by seamAllowanceCm
   darts: PatternDart[];
-  internalLines: Array<[Point2D, Point2D]>; // lapel roll line, CF line, pocket welt
+  internalLines: Array<[Point2D, Point2D]>; // lapel roll line, CF line, pocket welt, pleat lines
   drillPoints: Point2D[]; // button marks, dart apex drill points
   notches: PatternNotch[];
   callouts: PatternCallout[];
+  seamMetrics: PatternSeamMetrics;
+  lapelContour?: Point2D[]; // drafted 2D lapel polygon (cm) for 3D tailored attachment
   offsetX: number;
   offsetY: number;
 }
@@ -58,6 +74,8 @@ export interface PatternBlueprint {
   armholeArcCm: number | null;
   sleeveCapArcCm: number | null;
   sleeveCapEaseCm: number | null;
+  bicepWidthCm: number | null;
+  sleeveCapHeightCm: number | null;
   pieces: PatternPiece[];
 }
 

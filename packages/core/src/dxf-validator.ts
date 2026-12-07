@@ -7,8 +7,13 @@ export interface DxfValidationReport {
   units: number | null;
   hasHeaderSection: boolean;
   hasTablesSection: boolean;
+  hasBlocksSection: boolean;
   hasEntitiesSection: boolean;
   hasEofTerminator: boolean;
+  blockCount: number;
+  insertCount: number;
+  blockNames: string[];
+  insertedBlockNames: string[];
   layersFound: string[];
   missingLayers: string[];
   entityCount: number;
@@ -36,9 +41,9 @@ interface ParsedPolyline {
 
 /**
  * Industrial AAMA / ASTM D6673 AutoCAD R12 ASCII DXF round-trip parser & geometric verifier.
- * Independently parses raw DXF group-code/value pairs, checks sections, AAMA layers,
- * closed boundary/sew polylines, balance notches (Layer 4), drill points (Layer 13),
- * NaN-free coordinates, and cut-line area agreement within ±1%.
+ * Independently parses HEADER, TABLES, per-piece BLOCKS, and ENTITIES INSERT instantiations,
+ * verifying every INSERT resolves to a defined BLOCK, all 7 AAMA layers exist, balance notches
+ * (Layer 4) and drill points (Layer 13) are present, zero NaNs, and cut-line area agrees within ±1%.
  */
 export function validateDxfR12RoundTrip(
   dxfContent: string,
@@ -57,10 +62,13 @@ export function validateDxfR12RoundTrip(
   let units: number | null = null;
   let hasHeaderSection = false;
   let hasTablesSection = false;
+  let hasBlocksSection = false;
   let hasEntitiesSection = false;
   let hasEofTerminator = false;
 
   const layersSet = new Set<string>();
+  const blockNames: string[] = [];
+  const insertedBlockNames: string[] = [];
   const polylines: ParsedPolyline[] = [];
   let lineCount = 0;
   let notchCount = 0;
@@ -70,6 +78,8 @@ export function validateDxfR12RoundTrip(
 
   let currentSection: string | null = null;
   let inLayerTable = false;
+  let inBlockHeader = false;
+  let inInsert = false;
   let activeEntity: 'POLYLINE' | 'LINE' | 'POINT' | 'TEXT' | null = null;
   let activeLayer = '0';
   let inVertex = false;
@@ -117,6 +127,7 @@ export function validateDxfR12RoundTrip(
       currentSection = value;
       if (value === 'HEADER') hasHeaderSection = true;
       if (value === 'TABLES') hasTablesSection = true;
+      if (value === 'BLOCKS') hasBlocksSection = true;
       if (value === 'ENTITIES') hasEntitiesSection = true;
       continue;
     }
@@ -125,6 +136,8 @@ export function validateDxfR12RoundTrip(
       flushSimpleEntity();
       currentSection = null;
       inLayerTable = false;
+      inBlockHeader = false;
+      inInsert = false;
       continue;
     }
 
@@ -149,11 +162,24 @@ export function validateDxfR12RoundTrip(
       continue;
     }
 
-    if (currentSection === 'ENTITIES') {
+    if (currentSection === 'BLOCKS' || currentSection === 'ENTITIES') {
       if (code === 0) {
         flushVertex();
-        if (value === 'POLYLINE') {
+        if (value === 'BLOCK') {
           flushSimpleEntity();
+          inBlockHeader = true;
+          inInsert = false;
+        } else if (value === 'ENDBLK') {
+          flushSimpleEntity();
+          inBlockHeader = false;
+        } else if (value === 'INSERT') {
+          flushSimpleEntity();
+          inBlockHeader = false;
+          inInsert = true;
+        } else if (value === 'POLYLINE') {
+          flushSimpleEntity();
+          inBlockHeader = false;
+          inInsert = false;
           activeEntity = 'POLYLINE';
           currentPoly = { layer: '0', closed: false, pointsMm: [] };
         } else if (value === 'VERTEX' && activeEntity === 'POLYLINE') {
@@ -166,8 +192,25 @@ export function validateDxfR12RoundTrip(
           currentPoly = null;
         } else if (value === 'LINE' || value === 'POINT' || value === 'TEXT') {
           flushSimpleEntity();
+          inBlockHeader = false;
+          inInsert = false;
           activeEntity = value;
           activeLayer = '0';
+        }
+        continue;
+      }
+
+      if (inBlockHeader) {
+        if (code === 2) {
+          blockNames.push(value);
+          inBlockHeader = false;
+        }
+        continue;
+      }
+      if (inInsert) {
+        if (code === 2) insertedBlockNames.push(value);
+        if (code === 10 || code === 20 || code === 30) {
+          if (!Number.isFinite(Number.parseFloat(value))) nanCoordinateCount += 1;
         }
         continue;
       }
@@ -192,6 +235,8 @@ export function validateDxfR12RoundTrip(
   const cutPolylines = polylines.filter((p) => p.layer === '1');
   const sewPolylines = polylines.filter((p) => p.layer === '14');
   const closedPolylineCount = polylines.filter((p) => p.closed).length;
+  const blockSet = new Set(blockNames);
+  const unresolvedInserts = insertedBlockNames.filter((name) => !blockSet.has(name));
 
   let parsedCutAreaMm2 = 0;
   for (const poly of cutPolylines) {
@@ -206,12 +251,21 @@ export function validateDxfR12RoundTrip(
   );
 
   const errors: string[] = [];
-  if (!hasHeaderSection || !hasTablesSection || !hasEntitiesSection) {
-    errors.push('Missing mandatory DXF sections (HEADER / TABLES / ENTITIES).');
+  if (!hasHeaderSection || !hasTablesSection || !hasBlocksSection || !hasEntitiesSection) {
+    errors.push('Missing mandatory AAMA DXF sections (HEADER / TABLES / BLOCKS / ENTITIES).');
   }
   if (!hasEofTerminator) errors.push('Missing EOF terminator.');
   if (acadVersion !== 'AC1009') errors.push(`Unexpected $ACADVER: ${acadVersion ?? 'none'}`);
   if (units !== 4) errors.push(`Unexpected $INSUNITS (expected 4 mm): ${units ?? 'none'}`);
+  if (blockNames.length !== blueprint.pieces.length) {
+    errors.push(`Expected ${blueprint.pieces.length} BLOCK definitions, parsed ${blockNames.length}.`);
+  }
+  if (insertedBlockNames.length !== blueprint.pieces.length) {
+    errors.push(`Expected ${blueprint.pieces.length} INSERT entities, parsed ${insertedBlockNames.length}.`);
+  }
+  if (unresolvedInserts.length > 0) {
+    errors.push(`Unresolved INSERT references: ${unresolvedInserts.join(', ')}`);
+  }
   if (missingLayers.length > 0) errors.push(`Missing AAMA/ASTM D6673 layers: ${missingLayers.join(', ')}`);
   if (nanCoordinateCount > 0) errors.push(`Detected ${nanCoordinateCount} non-finite coordinates.`);
   if (notchCount < 4) errors.push(`Expected >= 4 balance notches on AAMA Layer 4, found ${notchCount}.`);
@@ -232,11 +286,16 @@ export function validateDxfR12RoundTrip(
     units,
     hasHeaderSection,
     hasTablesSection,
+    hasBlocksSection,
     hasEntitiesSection,
     hasEofTerminator,
+    blockCount: blockNames.length,
+    insertCount: insertedBlockNames.length,
+    blockNames,
+    insertedBlockNames,
     layersFound,
     missingLayers,
-    entityCount: polylines.length + lineCount + drillPointCount + textCount,
+    entityCount: polylines.length + lineCount + drillPointCount + textCount + insertedBlockNames.length,
     closedPolylineCount,
     notchCount,
     drillPointCount,

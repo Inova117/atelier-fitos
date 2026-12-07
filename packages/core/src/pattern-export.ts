@@ -1,4 +1,4 @@
-import type { PatternBlueprint, Point2D } from './pattern-blocks.js';
+import type { PatternBlueprint, PatternPiece, Point2D } from './pattern-blocks.js';
 
 function pointsToSvgPathMm(pts: Point2D[], offsetX: number, offsetY: number): string {
   if (pts.length === 0) return '';
@@ -9,6 +9,13 @@ function pointsToSvgPathMm(pts: Point2D[], offsetX: number, offsetY: number): st
     )
     .join(' ');
   return `${body} Z`;
+}
+
+export function makeAamaBlockName(bp: PatternBlueprint, piece: PatternPiece): string {
+  const sku = bp.sku.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  const sz = bp.size.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  const pid = piece.id.replace(/[^A-Z0-9]/gi, '_').toUpperCase();
+  return `${sku}_${sz}_${pid}`;
 }
 
 /**
@@ -90,13 +97,14 @@ export function exportPatternToSvgMm(bp: PatternBlueprint): string {
 
 /**
  * Export industry-standard AAMA / ASTM D6673 AutoCAD R12 ASCII DXF (AC1009, $INSUNITS=4 mm):
+ * - True AAMA per-piece BLOCK definitions inside SECTION BLOCKS + INSERT placement inside SECTION ENTITIES.
  * - Layer 1  : Piece Cut Boundary (15 mm seam allowance)
  * - Layer 4  : Balance Notches (slit LINE entities)
  * - Layer 7  : Grainline (warp / 45° bias)
- * - Layer 8  : Internal Lines & Darts (lapel roll, CF line, waist darts)
- * - Layer 13 : Drill / Turn Points (POINT entities for buttons & dart apexes)
+ * - Layer 8  : Internal Lines, Pleats & Darts
+ * - Layer 13 : Drill / Turn Points (POINT entities)
  * - Layer 14 : Net Sew / Seam Line
- * - Layer 15 : Piece Annotations (TEXT)
+ * - Layer 15 : AAMA Piece Metadata & Annotations (TEXT)
  */
 export function exportPatternToDxfR12(bp: PatternBlueprint): string {
   const lines: string[] = [];
@@ -116,10 +124,10 @@ export function exportPatternToDxfR12(bp: PatternBlueprint): string {
     ['1', 7], // AAMA Piece Boundary / Cut Line (15mm SA)
     ['4', 5], // AAMA Balance Notches
     ['7', 3], // AAMA Grainline
-    ['8', 1], // AAMA Internal Lines & Darts
+    ['8', 1], // AAMA Internal Lines, Pleats & Darts
     ['13', 6], // AAMA Drill / Turn Points
     ['14', 2], // AAMA Sew / Seam Line
-    ['15', 8], // AAMA Text Annotations
+    ['15', 8], // AAMA Piece Name, Quantity & Annotations
   ];
 
   push(0, 'SECTION');
@@ -137,10 +145,7 @@ export function exportPatternToDxfR12(bp: PatternBlueprint): string {
   push(0, 'ENDTAB');
   push(0, 'ENDSEC');
 
-  push(0, 'SECTION');
-  push(2, 'ENTITIES');
-
-  const writeClosedPolyline = (layer: string, pts: Point2D[], ox: number, oy: number) => {
+  const writeClosedPolylineLocal = (layer: string, pts: Point2D[], pieceH: number) => {
     push(0, 'POLYLINE');
     push(8, layer);
     push(66, 1);
@@ -148,65 +153,99 @@ export function exportPatternToDxfR12(bp: PatternBlueprint): string {
     for (const p of pts) {
       push(0, 'VERTEX');
       push(8, layer);
-      push(10, ((p.x + ox) * 10).toFixed(2));
-      push(20, ((bp.sheetHeightCm - (p.y + oy)) * 10).toFixed(2));
+      push(10, (p.x * 10).toFixed(2));
+      push(20, ((pieceH - p.y) * 10).toFixed(2));
     }
     push(0, 'SEQEND');
   };
 
-  const writeLine = (layer: string, a: Point2D, b: Point2D, ox: number, oy: number) => {
+  const writeLineLocal = (layer: string, a: Point2D, b: Point2D, pieceH: number) => {
     push(0, 'LINE');
     push(8, layer);
-    push(10, ((a.x + ox) * 10).toFixed(2));
-    push(20, ((bp.sheetHeightCm - (a.y + oy)) * 10).toFixed(2));
-    push(11, ((b.x + ox) * 10).toFixed(2));
-    push(21, ((bp.sheetHeightCm - (b.y + oy)) * 10).toFixed(2));
+    push(10, (a.x * 10).toFixed(2));
+    push(20, ((pieceH - a.y) * 10).toFixed(2));
+    push(11, (b.x * 10).toFixed(2));
+    push(21, ((pieceH - b.y) * 10).toFixed(2));
   };
 
-  const writePoint = (layer: string, p: Point2D, ox: number, oy: number) => {
+  const writePointLocal = (layer: string, p: Point2D, pieceH: number) => {
     push(0, 'POINT');
     push(8, layer);
-    push(10, ((p.x + ox) * 10).toFixed(2));
-    push(20, ((bp.sheetHeightCm - (p.y + oy)) * 10).toFixed(2));
+    push(10, (p.x * 10).toFixed(2));
+    push(20, ((pieceH - p.y) * 10).toFixed(2));
   };
 
-  const writeText = (layer: string, text: string, xCm: number, yCm: number, heightMm = 18) => {
+  const writeTextLocal = (layer: string, text: string, xCm: number, yCm: number, pieceH: number, heightMm = 16) => {
     push(0, 'TEXT');
     push(8, layer);
     push(10, (xCm * 10).toFixed(2));
-    push(20, ((bp.sheetHeightCm - yCm) * 10).toFixed(2));
+    push(20, ((pieceH - yCm) * 10).toFixed(2));
     push(40, heightMm);
     push(1, text);
   };
 
+  // AAMA / ASTM D6673 BLOCKS Section: one named BLOCK per pattern piece
+  push(0, 'SECTION');
+  push(2, 'BLOCKS');
   for (const piece of bp.pieces) {
-    const ox = piece.offsetX;
-    const oy = piece.offsetY;
-    writeClosedPolyline('1', piece.cutOutline, ox, oy);
-    writeClosedPolyline('14', piece.seamOutline, ox, oy);
-    writeLine('7', piece.grainline[0], piece.grainline[1], ox, oy);
+    const blockName = makeAamaBlockName(bp, piece);
+    const pieceH = piece.heightCm;
+    push(0, 'BLOCK');
+    push(8, '0');
+    push(2, blockName);
+    push(70, 0);
+    push(10, '0.00');
+    push(20, '0.00');
+    push(30, '0.00');
+
+    writeClosedPolylineLocal('1', piece.cutOutline, pieceH);
+    writeClosedPolylineLocal('14', piece.seamOutline, pieceH);
+    writeLineLocal('7', piece.grainline[0], piece.grainline[1], pieceH);
 
     for (const d of piece.darts) {
-      writeLine('8', d.leftLeg, d.apex, ox, oy);
-      writeLine('8', d.apex, d.rightLeg, ox, oy);
+      writeLineLocal('8', d.leftLeg, d.apex, pieceH);
+      writeLineLocal('8', d.apex, d.rightLeg, pieceH);
     }
     for (const [a, b] of piece.internalLines) {
-      writeLine('8', a, b, ox, oy);
+      writeLineLocal('8', a, b, pieceH);
     }
     for (const n of piece.notches) {
-      writeLine('4', n.position, n.inwardTip, ox, oy);
+      writeLineLocal('4', n.position, n.inwardTip, pieceH);
     }
     for (const dp of piece.drillPoints) {
-      writePoint('13', dp, ox, oy);
+      writePointLocal('13', dp, pieceH);
     }
 
-    writeText('15', `${piece.title} (${bp.size}) - ${piece.cutQuantity}`, ox + 1.5, oy + 5.0, 20);
+    writeTextLocal('15', `Piece Name: ${piece.title}`, 1.5, 4.0, pieceH, 18);
+    writeTextLocal('15', `Size: ${bp.size} | Quantity: ${piece.cutQuantity}`, 1.5, 6.5, pieceH, 14);
     for (const c of piece.callouts) {
-      writeText('15', c.label, ox + c.x, oy + c.y, 14);
+      writeTextLocal('15', c.label, c.x, c.y, pieceH, 12);
     }
-  }
 
+    push(0, 'ENDBLK');
+    push(8, '0');
+  }
   push(0, 'ENDSEC');
+
+  // AAMA / ASTM D6673 ENTITIES Section: instantiate each piece BLOCK via INSERT on the nesting sheet
+  push(0, 'SECTION');
+  push(2, 'ENTITIES');
+  for (const piece of bp.pieces) {
+    const blockName = makeAamaBlockName(bp, piece);
+    const insertXMm = (piece.offsetX * 10).toFixed(2);
+    const insertYMm = ((bp.sheetHeightCm - (piece.offsetY + piece.heightCm)) * 10).toFixed(2);
+    push(0, 'INSERT');
+    push(8, '0');
+    push(2, blockName);
+    push(10, insertXMm);
+    push(20, insertYMm);
+    push(30, '0.00');
+    push(41, '1.00');
+    push(42, '1.00');
+    push(50, '0.00');
+  }
+  push(0, 'ENDSEC');
+
   push(0, 'EOF');
   return `${lines.join('\n')}\n`;
 }
