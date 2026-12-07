@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import type { GarmentSpec } from '@atelier/core';
 
-/**
- * Generates a soft studio photography cyclorama gradient backdrop texture (#EFECE6 -> #E2DDD3).
- */
 export function createStudioBackdropTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -11,7 +8,7 @@ export function createStudioBackdropTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createRadialGradient(256, 190, 40, 256, 280, 400);
-  grad.addColorStop(0, '#F3F0EA');
+  grad.addColorStop(0, '#F4F1EB');
   grad.addColorStop(0.55, '#ECE7DE');
   grad.addColorStop(1, '#DFD9CE');
   ctx.fillStyle = grad;
@@ -22,9 +19,6 @@ export function createStudioBackdropTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Generates a soft contact shadow disc texture for the studio cyclorama floor.
- */
 export function createSoftShadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -41,10 +35,6 @@ export function createSoftShadowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-/**
- * High-resolution procedural French Ecru Linen Canvas texture with authentic Stockman
- * couture black style-tape guidelines (center front/back, princess seams, bust, waist, hip).
- */
 export function createStockmanLinenTexture(): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
@@ -81,7 +71,6 @@ export function createStockmanLinenTexture(): {
     bCtx.fillRect(x, 0, 1, H);
   }
 
-  // Authentic Stockman couture style-tape lines
   cCtx.strokeStyle = 'rgba(24, 23, 20, 0.48)';
   cCtx.lineWidth = 2;
   for (const u of [0.0, 0.25, 0.5, 0.75]) {
@@ -126,61 +115,121 @@ export function createStockmanLinenTexture(): {
   return { map, bumpMap };
 }
 
+export interface CouturePbrTextureSet {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
 /**
- * Fine micro-scale procedural couture fabric weave bump map (wool gabardine, cashmere rib,
- * silk charmeuse bias, crisp Supima cotton poplin).
+ * Generates procedural woven double-faced wool twill / gabardine / rib knit / bias silk
+ * albedo, tangent-space normal, and roughness CanvasTextures so dark couture textiles
+ * reveal rich tactile weave structure under studio 3-point lighting (never a flat black blob).
  */
-export function createCoutureFabricBump(
+export function createCoutureFabricPbrSet(
+  colorHex: string,
   construction: GarmentSpec['fabric']['construction'],
-): THREE.CanvasTexture {
+): CouturePbrTextureSet {
   const S = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
-  const ctx = canvas.getContext('2d')!;
+  const colCanvas = document.createElement('canvas');
+  const normCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  colCanvas.width = normCanvas.width = roughCanvas.width = S;
+  colCanvas.height = normCanvas.height = roughCanvas.height = S;
 
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, S, S);
+  const cCtx = colCanvas.getContext('2d')!;
+  const nCtx = normCanvas.getContext('2d')!;
+  const rCtx = roughCanvas.getContext('2d')!;
 
-  if (construction === 'knit') {
-    for (let x = 0; x < S; x += 6) {
-      ctx.fillStyle = x % 12 === 0 ? '#9c9c9c' : '#646464';
-      ctx.fillRect(x, 0, 3, S);
-      for (let y = 0; y < S; y += 8) {
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillRect(x, y, 2, 4);
+  const base = new THREE.Color(colorHex);
+  // Lift dark wool/gabardine slightly so diagonal twill weave & lapel fold shadows stay legible under ACESFilmic
+  const lum = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b;
+  if (lum < 0.12) {
+    base.offsetHSL(0, 0, lum < 0.05 ? 0.06 : 0.08);
+  }
+  const br = Math.round(base.r * 255);
+  const bg = Math.round(base.g * 255);
+  const bb = Math.round(base.b * 255);
+
+  const cImg = cCtx.createImageData(S, S);
+  const nImg = nCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let weave = 0;
+      let nx = 0;
+      let ny = 0;
+      if (construction === 'structured-tailoring') {
+        // Authentic 2/2 diagonal wool twill weave + subtle melange heather
+        const phase = ((x + y * 1.0) % 8) / 8;
+        const rib = Math.sin(phase * Math.PI * 2);
+        const cross = Math.cos(((x - y) % 6) * (Math.PI / 3)) * 0.25;
+        const heather = Math.sin(x * 1.7 + y * 3.1) * 0.16;
+        weave = rib * 0.65 + cross + heather;
+        nx = Math.cos(phase * Math.PI * 2) * 0.34;
+        ny = Math.cos(phase * Math.PI * 2) * 0.34;
+      } else if (construction === 'knit') {
+        const rib = Math.sin((x / 6) * Math.PI * 2);
+        const loop = Math.sin((y / 8) * Math.PI * 2) * 0.35;
+        weave = rib * 0.7 + loop;
+        nx = Math.cos((x / 6) * Math.PI * 2) * 0.45;
+        ny = Math.cos((y / 8) * Math.PI * 2) * 0.2;
+      } else if (construction === 'bias-cut') {
+        const sheen = Math.sin(((x + y) / 10) * Math.PI * 2) * 0.35;
+        weave = sheen;
+        nx = Math.cos(((x + y) / 10) * Math.PI * 2) * 0.14;
+        ny = nx;
+      } else {
+        // Crisp woven gabardine / poplin
+        const warp = Math.sin((x / 4) * Math.PI * 2) * 0.4;
+        const weft = Math.sin((y / 4) * Math.PI * 2) * 0.4;
+        weave = warp + weft;
+        nx = Math.cos((x / 4) * Math.PI * 2) * 0.24;
+        ny = Math.cos((y / 4) * Math.PI * 2) * 0.24;
       }
-    }
-  } else if (construction === 'bias-cut') {
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-    ctx.lineWidth = 1;
-    for (let i = -S; i < S * 2; i += 4) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + S, S);
-      ctx.stroke();
-    }
-  } else if (construction === 'structured-tailoring') {
-    for (let y = 0; y < S; y += 3) {
-      for (let x = 0; x < S; x += 3) {
-        const diag = (x + y) % 9 === 0 ? 148 : (x + y) % 9 === 3 ? 128 : 110;
-        ctx.fillStyle = `rgb(${diag},${diag},${diag})`;
-        ctx.fillRect(x, y, 3, 3);
-      }
-    }
-  } else {
-    for (let y = 0; y < S; y += 2) {
-      for (let x = 0; x < S; x += 2) {
-        const v = (x + y) % 4 === 0 ? 138 : 118;
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 2, 2);
-      }
+
+      const delta = Math.round(weave * 15);
+      const idx = (y * S + x) * 4;
+      cImg.data[idx] = Math.max(0, Math.min(255, br + delta));
+      cImg.data[idx + 1] = Math.max(0, Math.min(255, bg + delta));
+      cImg.data[idx + 2] = Math.max(0, Math.min(255, bb + delta));
+      cImg.data[idx + 3] = 255;
+
+      // Tangent-space normal RGB (128, 128, 255 = flat +Z)
+      nImg.data[idx] = Math.max(0, Math.min(255, Math.round(128 + nx * 120)));
+      nImg.data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + ny * 120)));
+      nImg.data[idx + 2] = 235;
+      nImg.data[idx + 3] = 255;
+
+      // Roughness map variation (wool ~0.78–0.90, silk ~0.35–0.46)
+      const baseRough = construction === 'bias-cut' ? 102 : construction === 'structured-tailoring' ? 205 : 185;
+      const rv = Math.max(60, Math.min(245, baseRough - Math.round(weave * 18)));
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6, 8);
-  return tex;
+  cCtx.putImageData(cImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(colCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(normCanvas);
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+
+  for (const t of [map, normalMap, roughnessMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(7, 9);
+  }
+
+  return { map, normalMap, roughnessMap };
+}
+
+export function createCoutureFabricBump(
+  construction: GarmentSpec['fabric']['construction'],
+): THREE.CanvasTexture {
+  return createCoutureFabricPbrSet('#808080', construction).normalMap;
 }

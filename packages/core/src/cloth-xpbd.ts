@@ -17,6 +17,7 @@ export interface XpbdTelemetry {
   topology: ClothTopologyKind;
   panelCount: number;
   seamConstraintCount: number;
+  selfCollisionCount: number;
   vertexCount: number;
   constraintCount: number;
   maxStrainPct: number;
@@ -42,9 +43,9 @@ const GRAVITY = -9.81;
 
 /**
  * Multi-Panel Extended Position-Based Dynamics (XPBD — Macklin, Müller & Chentanez 2016)
- * Simulates torso + articulated sleeves (with armscye seam constraints & arm capsule SDFs),
- * bifurcated trouser legs (with thigh/calf capsule SDFs), and bias-cut dresses with
- * GSM-scaled vertex mass, aerodynamic motion impulse response, and real mechanical strain.
+ * Constructs 3D garments directly from sewn 2D pattern panels (Front-L, Front-R, Back + Sleeves
+ * or Pelvic Yoke + Bifurcated Trouser Legs), solved with XPBD seam constraints, continuous
+ * Stockman torso & arm/leg capsule SDFs, and O(N) spatial-hash cloth self-collision.
  */
 export class XpbdClothSolver {
   public readonly radialSegs: number;
@@ -71,9 +72,11 @@ export class XpbdClothSolver {
   private readonly gsm: number;
   private readonly skinOffsetM = 0.0065;
   private readonly airDragPerSubstep = 0.945;
+  private readonly spatialGrid = new Map<number, number[]>();
 
   private stepCount = 0;
   private impulsePhase = 0;
+  private lastSelfCollisions = 0;
 
   constructor(config: XpbdClothConfig) {
     this.radialSegs = config.radialSegs ?? 36;
@@ -121,12 +124,9 @@ export class XpbdClothSolver {
     this.lambdas.fill(0);
     this.stepCount = 0;
     this.impulsePhase = 0;
+    this.lastSelfCollisions = 0;
   }
 
-  /**
-   * Apply a smooth runway stride / studio air-draft impulse scaled inversely by textile GSM
-   * so lightweight 130 GSM mulberry silk ripples far more dynamically than 490 GSM wool overcoat.
-   */
   public applyMotionImpulse(strength = 1.0): XpbdTelemetry {
     this.impulsePhase += 1.15;
     const gsmResponsiveness = Math.max(0.28, Math.min(1.85, 220 / this.gsm));
@@ -138,7 +138,6 @@ export class XpbdClothSolver {
       const x = this.positions[i3];
       const y = this.positions[i3 + 1];
       const z = this.positions[i3 + 2];
-      // Lower hems, sleeves, and trouser cuffs carry stronger aerodynamic swing than shoulder yoke
       const heightFactor = Math.max(0.2, Math.min(1.25, 1.45 - y));
       const wave = Math.sin(x * 7.5 + y * 5.2 + this.impulsePhase);
       const stride = Math.cos(x * 4.2 + this.impulsePhase * 0.7);
@@ -150,6 +149,64 @@ export class XpbdClothSolver {
     return this.computeTelemetry();
   }
 
+  /**
+   * O(N) 3D Spatial-Hash Cloth Self-Collision Solver preventing inter-panel cloth interpenetration.
+   */
+  private resolveSpatialHashSelfCollisions(): number {
+    const cellSize = 0.022;
+    const invCell = 1 / cellSize;
+    const minDist = 0.009;
+    const minDistSq = minDist * minDist;
+
+    this.spatialGrid.clear();
+    const hashCell = (gx: number, gy: number, gz: number) =>
+      ((gx * 73856093) ^ (gy * 19349663) ^ (gz * 83492791)) | 0;
+
+    for (let i = 0; i < this.vertexCount; i++) {
+      if (this.invMass[i] === 0) continue;
+      const i3 = i * 3;
+      const key = hashCell(
+        Math.floor(this.positions[i3] * invCell),
+        Math.floor(this.positions[i3 + 1] * invCell),
+        Math.floor(this.positions[i3 + 2] * invCell),
+      );
+      const bucket = this.spatialGrid.get(key);
+      if (bucket) bucket.push(i);
+      else this.spatialGrid.set(key, [i]);
+    }
+
+    let resolved = 0;
+    for (const bucket of this.spatialGrid.values()) {
+      const len = Math.min(bucket.length, 10);
+      for (let a = 0; a < len; a++) {
+        const i = bucket[a];
+        const i3 = i * 3;
+        for (let b = a + 1; b < len; b++) {
+          const j = bucket[b];
+          // Skip immediately adjacent mesh neighbors along the same panel strip
+          if (Math.abs(i - j) <= 2) continue;
+          const j3 = j * 3;
+          const dx = this.positions[i3] - this.positions[j3];
+          const dy = this.positions[i3 + 1] - this.positions[j3 + 1];
+          const dz = this.positions[i3 + 2] - this.positions[j3 + 2];
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < minDistSq && d2 > 1e-8) {
+            const d = Math.sqrt(d2);
+            const push = (minDist - d) * 0.35 / d;
+            this.positions[i3] += dx * push;
+            this.positions[i3 + 1] += dy * push;
+            this.positions[i3 + 2] += dz * push;
+            this.positions[j3] -= dx * push;
+            this.positions[j3 + 1] -= dy * push;
+            this.positions[j3 + 2] -= dz * push;
+            resolved += 1;
+          }
+        }
+      }
+    }
+    return resolved;
+  }
+
   public step(dtSec = 1 / 60, substeps = 4): XpbdTelemetry {
     const safeDt = Math.min(0.025, Math.max(0.002, dtSec));
     const h = safeDt / substeps;
@@ -157,7 +214,6 @@ export class XpbdClothSolver {
     const invH = 1 / h;
 
     for (let s = 0; s < substeps; s++) {
-      // 1. Symplectic Euler prediction with gravity & aerodynamic drag
       for (let i = 0; i < this.vertexCount; i++) {
         if (this.invMass[i] === 0) continue;
         const i3 = i * 3;
@@ -174,7 +230,6 @@ export class XpbdClothSolver {
         this.positions[i3 + 2] += this.velocities[i3 + 2] * h;
       }
 
-      // 2. XPBD Distance & Seam Constraints (2 Gauss-Seidel passes per substep)
       this.lambdas.fill(0);
       for (let iter = 0; iter < 2; iter++) {
         for (let cIdx = 0; cIdx < this.constraints.length; cIdx++) {
@@ -211,7 +266,6 @@ export class XpbdClothSolver {
         }
       }
 
-      // 3. Continuous Torso Elliptical SDF + Anatomical Arm/Leg Capsule SDF Collisions
       for (let i = 0; i < this.vertexCount; i++) {
         if (this.invMass[i] === 0) continue;
         const i3 = i * 3;
@@ -264,6 +318,7 @@ export class XpbdClothSolver {
       }
     }
 
+    this.lastSelfCollisions = this.resolveSpatialHashSelfCollisions();
     this.stepCount += 1;
     return this.computeTelemetry();
   }
@@ -295,11 +350,7 @@ export class XpbdClothSolver {
     let isStable = true;
     for (let i = 0; i < this.vertexCount; i++) {
       const i3 = i * 3;
-      if (
-        !Number.isFinite(this.positions[i3]) ||
-        !Number.isFinite(this.positions[i3 + 1]) ||
-        !Number.isFinite(this.positions[i3 + 2])
-      ) {
+      if (!Number.isFinite(this.positions[i3]) || !Number.isFinite(this.positions[i3 + 1]) || !Number.isFinite(this.positions[i3 + 2])) {
         isStable = false;
         break;
       }
@@ -314,6 +365,7 @@ export class XpbdClothSolver {
       topology: this.topology,
       panelCount: this.panelCount,
       seamConstraintCount: this.seamConstraintCount,
+      selfCollisionCount: this.lastSelfCollisions,
       vertexCount: this.vertexCount,
       constraintCount: this.constraints.length,
       maxStrainPct: Number((maxStrain * 100).toFixed(2)),

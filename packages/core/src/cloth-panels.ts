@@ -1,5 +1,5 @@
+import { appendSewnBodicePanel, stitchParallelSeam } from './cloth-bodice.js';
 import {
-  anatomicalZOffset,
   appendTaperedTubePanel,
   stitchSeamRingToHost,
   type BodySdfSampler,
@@ -64,6 +64,11 @@ export function buildMultiPanelClothMesh(params: {
   const isTrouser = garment.category === 'trouser';
   const isDress = garment.category === 'dress';
   const hasSleeves = !isTrouser && !isDress && garment.grading.M.sleeveCm > 0;
+  const isOpenTailoredFront =
+    garment.croquisType === 'blazer' ||
+    garment.croquisType === 'coat' ||
+    garment.croquisType === 'trench' ||
+    garment.croquisType === 'adaptive-jacket';
   const isSeated = (simulation?.postureMode ?? profile.postureMode) === 'seated';
 
   const topology: ClothTopologyKind = isTrouser
@@ -88,11 +93,13 @@ export function buildMultiPanelClothMesh(params: {
             ? 'waist'
             : 'hip';
     const easeCm = zoneMap.get(zName)?.easeDeltaCm ?? 6;
-    return Math.max(skinOffsetM + 0.003, 0.011 + easeCm / (Math.PI * 200));
+    // Cap radial ease visually so tailored blazers hug the waist cleanly instead of ballooning
+    const raw = 0.01 + easeCm / (Math.PI * 220);
+    return Math.max(skinOffsetM + 0.003, Math.min(isTrouser ? 0.022 : 0.028, raw));
   };
 
-  const approxArea = isTrouser ? 1.15 : hasSleeves ? 1.35 : 1.05;
-  const estVerts = radialSegs * (heightSegs + 1) + (hasSleeves || isTrouser ? 420 : 0);
+  const approxArea = isTrouser ? 1.15 : hasSleeves ? 1.45 : 1.05;
+  const estVerts = radialSegs * (heightSegs + 1) + (hasSleeves || isTrouser ? 460 : 0);
   const fabricKgPerM2 = Math.max(0.08, garment.fabric.gsm / 1000);
   const vertexMassKg = Math.max(0.00025, fabricKgPerM2 * (approxArea / Math.max(1, estVerts)));
   const baseInvMass = 1 / vertexMassKg;
@@ -109,9 +116,9 @@ export function buildMultiPanelClothMesh(params: {
         ? 0.95
         : garment.fabric.construction === 'knit'
           ? 0.45
-          : 0.09),
+          : 0.085),
     bend: (massScale * 1.4) / Math.max(0.25, garment.fabric.drapeCoefficient * (garment.fabric.gsm / 220)),
-    seam: massScale * 0.0012,
+    seam: massScale * 0.001,
   };
 
   const pos: number[] = [];
@@ -121,68 +128,6 @@ export function buildMultiPanelClothMesh(params: {
   const indices: number[] = [];
   const constraints: XpbdConstraint[] = [];
   const capsules: CapsuleSdf[] = [];
-
-  // 1. Primary Torso (or Trouser Pelvic Yoke) Panel
-  const cols = radialSegs;
-  const rows = heightSegs + 1;
-  const effHemFlare = isDress ? Math.max(hemFlare, 0.072) : isTrouser ? 0.008 : hemFlare;
-
-  for (let iy = 0; iy < rows; iy++) {
-    const t = iy / heightSegs;
-    const baseY = yStart + (yEnd - yStart) * t;
-    const radialEase = easeOffsetM(t);
-    const flare = (1 - t) ** 2.1 * effHemFlare;
-
-    for (let ix = 0; ix < cols; ix++) {
-      const u = ix / cols;
-      const theta = u * Math.PI * 2;
-      const cosT = Math.cos(theta);
-      const sinT = Math.sin(theta);
-
-      let y = baseY;
-      if (!isTrouser && vNeckDepth > 0 && t > 0.76) {
-        const topF = ((t - 0.76) / 0.24) ** 1.35;
-        y -= vNeckDepth * topF * Math.max(0, sinT) ** 14;
-      }
-
-      const sdf = bodySdf(y);
-      const zBio = anatomicalZOffset(sdf.tNorm, sinT, 0.022);
-      const isPinned = isTrouser ? iy >= heightSegs - 1 : iy >= heightSegs - 2;
-      const dropLiftY = isPinned ? 0 : (1 - t) * 0.012;
-      const collarFade = !isTrouser && t > 0.88 ? 1 - (t - 0.88) / 0.12 : 1;
-      const effEase = skinOffsetM + 0.004 + (radialEase - (skinOffsetM + 0.004)) * collarFade;
-
-      pos.push(
-        (sdf.rx + effEase + flare) * cosT + sdf.asymX,
-        y + dropLiftY,
-        (sdf.rz + effEase * 0.96 + flare * 0.85 + zBio) * sinT,
-      );
-      uvs.push(u, t);
-      useTorsoSdf.push(1);
-      invMass.push(isPinned ? 0 : baseInvMass);
-    }
-  }
-
-  for (let iy = 0; iy < heightSegs; iy++) {
-    for (let ix = 0; ix < cols; ix++) {
-      const nextX = (ix + 1) % cols;
-      const a = iy * cols + ix;
-      const b = (iy + 1) * cols + ix;
-      const c = (iy + 1) * cols + nextX;
-      const d = iy * cols + nextX;
-      indices.push(a, b, d, b, c, d);
-    }
-  }
-
-  const addTorsoC = (i: number, j: number, compliance: number, kind: XpbdConstraint['kind'], rScale = 1) => {
-    if (invMass[i] === 0 && invMass[j] === 0) return;
-    const dist = Math.hypot(
-      pos[i * 3] - pos[j * 3],
-      pos[i * 3 + 1] - pos[j * 3 + 1],
-      pos[i * 3 + 2] - pos[j * 3 + 2],
-    );
-    if (dist > 1e-5) constraints.push({ i, j, restLength: dist * rScale, compliance, kind });
-  };
 
   const weftRestScale = (iy: number): number => {
     const t = iy / heightSegs;
@@ -201,34 +146,122 @@ export function buildMultiPanelClothMesh(params: {
     return !z || z.easeDeltaCm >= 0 ? 1.0 : Math.max(0.86, z.garmentCm / Math.max(1, z.bodyEffectiveCm));
   };
 
-  for (let iy = 0; iy < rows; iy++) {
-    const wScale = weftRestScale(iy);
-    for (let ix = 0; ix < cols; ix++) {
-      const idx = iy * cols + ix;
-      addTorsoC(idx, iy * cols + ((ix + 1) % cols), comp.weft, 'weft', wScale);
-      if (iy < heightSegs) {
-        addTorsoC(idx, (iy + 1) * cols + ix, comp.warp, 'warp', 1);
-        addTorsoC(idx, (iy + 1) * cols + ((ix + 1) % cols), comp.shear, 'shear', 1);
-        addTorsoC(idx, (iy + 1) * cols + ((ix - 1 + cols) % cols), comp.shear, 'shear', 1);
-      }
-      addTorsoC(idx, iy * cols + ((ix + 2) % cols), comp.bend, 'bend', 1);
-      if (iy + 2 < rows) addTorsoC(idx, (iy + 2) * cols + ix, comp.bend, 'bend', 1);
-    }
-  }
-
-  let panelCount = 1;
+  const effHemFlare = isDress ? Math.max(hemFlare, 0.072) : isTrouser ? 0.002 : Math.min(hemFlare, 0.012);
+  let panelCount = 0;
   let seamConstraintCount = 0;
+  const torsoHost: number[] = [];
 
-  // 2. Articulated Left & Right XPBD Sleeves stitched to armscye with arm capsule SDFs
+  // 1. Construct Sewn 2D Bodice Panels (Front-Right, Front-Left, Back) stitched at side seams + CF closure!
+  const frontHalfCols = Math.max(8, Math.round(radialSegs * 0.25));
+  const backCols = Math.max(14, Math.round(radialSegs * 0.5));
+  const cfOverlapRad = isOpenTailoredFront ? 0.055 : 0.0;
+
+  // Panel A: Front-Right Panel (theta: 0 [right side seam] -> PI/2 + overlap [center front])
+  const frontRight = appendSewnBodicePanel({
+    thetaStart: 0,
+    thetaEnd: Math.PI * 0.5 + cfOverlapRad,
+    uCols: frontHalfCols,
+    heightSegs,
+    yStart,
+    yEnd,
+    bodySdf,
+    easeOffsetM,
+    weftRestScale,
+    effHemFlare,
+    skinOffsetM,
+    baseInvMass,
+    comp,
+    isFrontPanel: true,
+    isOpenTailoredFront,
+    frontSide: 1,
+    vNeckDepth,
+    isTrouser,
+    pos,
+    invMass,
+    uvs,
+    useTorsoSdf,
+    indices,
+    constraints,
+  });
+
+  // Panel B: Front-Left Panel (theta: PI/2 - overlap [center front] -> PI [left side seam])
+  const frontLeft = appendSewnBodicePanel({
+    thetaStart: Math.PI * 0.5 - cfOverlapRad,
+    thetaEnd: Math.PI,
+    uCols: frontHalfCols,
+    heightSegs,
+    yStart,
+    yEnd,
+    bodySdf,
+    easeOffsetM,
+    weftRestScale,
+    effHemFlare,
+    skinOffsetM,
+    baseInvMass,
+    comp,
+    isFrontPanel: true,
+    isOpenTailoredFront,
+    frontSide: -1,
+    vNeckDepth,
+    isTrouser,
+    pos,
+    invMass,
+    uvs,
+    useTorsoSdf,
+    indices,
+    constraints,
+  });
+
+  // Panel C: Back Panel (theta: PI [left side seam] -> 2*PI [right side seam])
+  const backPanel = appendSewnBodicePanel({
+    thetaStart: Math.PI,
+    thetaEnd: Math.PI * 2,
+    uCols: backCols,
+    heightSegs,
+    yStart,
+    yEnd,
+    bodySdf,
+    easeOffsetM,
+    weftRestScale,
+    effHemFlare,
+    skinOffsetM,
+    baseInvMass,
+    comp,
+    isFrontPanel: false,
+    isOpenTailoredFront: false,
+    frontSide: 0,
+    vNeckDepth: 0,
+    isTrouser,
+    pos,
+    invMass,
+    uvs,
+    useTorsoSdf,
+    indices,
+    constraints,
+  });
+
+  panelCount = 3;
+  torsoHost.push(...frontRight.allIndices, ...frontLeft.allIndices, ...backPanel.allIndices);
+
+  // Real XPBD Side-Seam Stitching (Front-Right <-> Back, Front-Left <-> Back)
+  seamConstraintCount += stitchParallelSeam(frontRight.leftEdge, backPanel.rightEdge, invMass, comp.seam, constraints);
+  seamConstraintCount += stitchParallelSeam(frontLeft.rightEdge, backPanel.leftEdge, invMass, comp.seam, constraints);
+  // Center-Front Seam / Button-Closure Stitch (up to lapel break 0.56 on open blazers, 1.0 on closed tops/trousers)
+  seamConstraintCount += stitchParallelSeam(
+    frontRight.rightEdge,
+    frontLeft.leftEdge,
+    invMass,
+    comp.seam,
+    constraints,
+    isOpenTailoredFront ? 0.54 : 1.0,
+  );
+
+  // 2. Articulated Two-Piece XPBD Sleeves stitched to armscye with arm capsule SDFs
   if (hasSleeves) {
     const shoulderY = yStart + (yEnd - yStart) * 0.86;
     const shoulderSdf = bodySdf(shoulderY);
     const armLenM = Math.max(0.46, Math.min(0.66, (profile.armLengthCm / 100) * 0.92));
     const sleeveEase = Math.max(0.014, easeOffsetM(0.76) * 0.85);
-    const armscyeHost: number[] = [];
-    for (let iy = Math.floor(heightSegs * 0.7); iy <= Math.min(heightSegs - 1, Math.floor(heightSegs * 0.92)); iy++) {
-      for (let ix = 0; ix < cols; ix++) armscyeHost.push(iy * cols + ix);
-    }
 
     for (const side of [-1, 1]) {
       const ax = side * (shoulderSdf.rx - 0.018) + shoulderSdf.asymX;
@@ -266,7 +299,7 @@ export function buildMultiPanelClothMesh(params: {
       });
       seamConstraintCount += stitchSeamRingToHost({
         ringIndices: topRingIndices,
-        hostCandidateIndices: armscyeHost,
+        hostCandidateIndices: torsoHost,
         pos,
         invMass,
         seamCompliance: comp.seam,
@@ -276,27 +309,24 @@ export function buildMultiPanelClothMesh(params: {
     }
   }
 
-  // 3. Bifurcated Independent XPBD Trouser Legs stitched to pelvic yoke with thigh/calf capsule SDFs
+  // 3. Clearly Separated Bifurcated Wide-Leg XPBD Trouser Panels (unmistakable daylight gap between legs!)
   if (isTrouser) {
-    const hipSdf = bodySdf(yStart + 0.03);
-    const legEase = Math.max(0.018, easeOffsetM(0.2) * 1.15);
+    const hipSdf = bodySdf(yStart + 0.04);
     const inseamM = Math.max(0.56, Math.min(0.84, (profile.inseamCm / 100) * 0.78));
-    const pelvicHost: number[] = [];
-    for (let iy = 0; iy <= Math.min(3, heightSegs); iy++) {
-      for (let ix = 0; ix < cols; ix++) pelvicHost.push(iy * cols + ix);
-    }
+    const pelvicHost = torsoHost.filter((idx) => pos[idx * 3 + 1] <= yStart + 0.07);
 
     for (const side of [-1, 1]) {
-      const ax = side * (hipSdf.rx * 0.52) + hipSdf.asymX;
-      const ay = yStart + 0.03;
+      // Space legs clearly apart (0.60x hip radius at crotch widening to 0.76x at hem) with tailored leg radius
+      const ax = side * (hipSdf.rx * 0.6) + hipSdf.asymX;
+      const ay = yStart + 0.025;
       const az = 0.0;
-      const bx = ax + side * 0.022;
+      const bx = side * (hipSdf.rx * 0.76) + hipSdf.asymX;
       const by = isSeated ? Math.max(0.2, ay - 0.14) : Math.max(0.08, ay - inseamM);
-      const bz = isSeated ? 0.36 : 0.01;
+      const bz = isSeated ? 0.36 : 0.012;
 
-      const thighR = Math.max(0.06, hipSdf.rx * 0.42);
-      const ankleR = Math.max(0.044, thighR * 0.72);
-      capsules.push({ ax, ay, az, bx, by, bz, radiusA: thighR, radiusB: ankleR });
+      const thighR = Math.max(0.056, hipSdf.rx * 0.38);
+      const ankleR = Math.max(0.052, thighR * 0.92);
+      capsules.push({ ax, ay, az, bx, by, bz, radiusA: thighR * 0.84, radiusB: ankleR * 0.78 });
 
       const { topRingIndices } = appendTaperedTubePanel({
         ax,
@@ -305,8 +335,8 @@ export function buildMultiPanelClothMesh(params: {
         bx,
         by,
         bz,
-        radiusA: thighR + legEase,
-        radiusB: ankleR + legEase * 1.18,
+        radiusA: thighR + 0.012,
+        radiusB: ankleR + 0.016,
         radialSegs: 16,
         lengthSegs: 16,
         baseInvMass,
