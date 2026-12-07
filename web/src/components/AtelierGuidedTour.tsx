@@ -242,7 +242,7 @@ export function AtelierGuidedTour({
                 className="btn btn-primary btn-sm"
                 onClick={() => {
                   onNavigateTab('merchant');
-                  setStatusNote('Viewing Merchant SDK & Zero-Return ROI Studio.');
+                  setStatusNote('Viewing Merchant SDK & Scenario ROI Studio.');
                 }}
               >
                 <Store size={12} />

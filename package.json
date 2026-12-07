@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ATELIER // FITOS — Computational Garment Fit Physics, Anthropometric Vision & Zero-Return Virtual Try-On OS for HackTheFashion Global'26",
+  "description": "ATELIER // FITOS — Pattern-Driven Computational Tailoring, XPBD Cloth Physics, AAMA CAD & Return-Reducing Virtual Try-On OS for HackTheFashion Global'26",
   "scripts": {
     "dev": "tsx watch server/src/index.ts & vite --config web/vite.config.ts",
     "dev:server": "tsx watch server/src/index.ts",

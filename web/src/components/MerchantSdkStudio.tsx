@@ -234,7 +234,7 @@ export function MerchantSdkStudio({ catalog, selectedGarment, onSelectGarment }:
                 </div>
 
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {SIZE_ORDER.slice(0, 7).map((sz) => (
+                  {SIZE_ORDER.map((sz) => (
                     <button
                       key={sz}
                       type="button"

@@ -87,19 +87,19 @@ export function formatValidationMarkdown(params: {
     stableRuns: number;
     meanMaxStrainPct: number;
     p95MaxStrainPct: number;
-    byConstruction: Record<string, { drops: number; stabilityPct: number; meanMaxStrainPct: number }>;
+    byConstruction: Record<string, { drops: number; stabilityPct: number; meanMaxStrainPct: number; p95MaxStrainPct: number }>;
   };
 }): string {
   const { datasetName, femaleCount, maleCount, profileCount, sha256, elapsedMs, externalBenchmark, easeDist, shiftRatePct, criticalRatePct, scenario, cad, sizeHistogram, perGarment, xpbd } = params;
   return [
-    '# ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, ASTM/EN 13402 Benchmark, AAMA CAD & XPBD Validation Study',
+    '# ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, ASTM D5585/D6240 Benchmark, AAMA CAD & XPBD Validation Study',
     '',
     `> **Real Anthropometric Data Provenance:** Extracted directly from **${datasetName}** (${femaleCount} real female + ${maleCount} real male subjects = \`${profileCount}\` human records in [\`data/ansur2-real-sample.json\`](./data/ansur2-real-sample.json)).`,
     `> **Source CSV SHA-256:** Female \`${sha256.femaleCsv.slice(0, 24)}...\` · Male \`${sha256.maleCsv.slice(0, 24)}...\``,
     `> **Reproducible Command:** \`npm run validate:fit\` (executed in \`${elapsedMs} ms\`; raw JSON: [\`data/fit-validation-1000.json\`](./data/fit-validation-1000.json)).`,
     '',
-    '## 1. Outside Reference Benchmark: ATELIER vs Independent EN 13402-3 / ISO 8559-2 Body-Chart Sizing',
-    'To benchmark sizing recommendations against an **independent external standard** (zero coupling to ATELIER ease math), each real ANSUR-II subject was independently classified onto EN 13402-3:2017 / ISO 8559-2 body-measurement intervals (chest, waist, hip) and compared against ATELIER standing size recommendations across all 8 catalog garments (`8,000` paired comparisons):',
+    '## 1. Outside Reference Benchmark: ATELIER vs Unified ASTM D5585 / ASTM D6240 / ISO 8559 Body-Chart Sizing',
+    'To benchmark sizing recommendations against an **independent external standard** (zero coupling to ATELIER ease math), each real ANSUR-II subject was independently classified onto unified ASTM D5585 / ASTM D6240 body-measurement intervals (chest, waist, hip) and compared against ATELIER standing size recommendations across all 8 catalog garments (`8,000` paired comparisons):',
     '',
     '| Cohort | Paired Evaluations | Exact Size Agreement | Within ±1 Size Agreement | Cohen\'s κ | Linear Weighted κ_w |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
@@ -141,10 +141,10 @@ export function formatValidationMarkdown(params: {
     `- **Simulated Cloth Drops:** \`${xpbd.totalDropsSimulated}\` stratified drops across outerwear, shirting, bias dress & seamless bifurcated trousers built directly from \`PatternPiece.seamOutline\` (\`100%\` numerical stability: \`${xpbd.stableRuns}/${xpbd.totalDropsSimulated}\`, zero NaNs).`,
     `- **Mean / P95 Peak Spring Strain:** \`${xpbd.meanMaxStrainPct}%\` / \`${xpbd.p95MaxStrainPct}%\`.`,
     '',
-    '| Fabric Construction & Topology | Drops | Stability | Mean Peak XPBD Strain |',
-    '| --- | ---: | ---: | ---: |',
+    '| Fabric Construction & Topology | Drops | Stability | Mean Peak XPBD Strain | P95 Peak Strain |',
+    '| --- | ---: | ---: | ---: | ---: |',
     ...Object.entries(xpbd.byConstruction).map(
-      ([c, m]) => `| ${c} | ${m.drops} | ${m.stabilityPct}% | ${m.meanMaxStrainPct}% |`,
+      ([c, m]) => `| ${c} | ${m.drops} | ${m.stabilityPct}% | ${m.meanMaxStrainPct}% | ${m.p95MaxStrainPct}% |`,
     ),
     '',
   ].join('\n');

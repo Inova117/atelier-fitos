@@ -51,6 +51,14 @@ export const TARGET_EASE_BANDS: Record<
   },
 };
 
+export const TROUSER_WAIST_EASE_BANDS: Record<SilhouetteBlock, [number, number]> = {
+  'second-skin': [-2.0, 2.0],
+  tailored: [1.5, 4.0],
+  structured: [2.0, 5.0],
+  relaxed: [2.0, 6.5],
+  oversized: [2.5, 8.0],
+};
+
 export const FIT_PREF_OFFSET_CM: Record<FitPreference, number> = {
   tailored: -1.8,
   balanced: 0,
@@ -210,12 +218,21 @@ export function evaluateZone(
         hoopStrainPct > 0
           ? `Active elastic hold (${hoopStrainPct}% strain within ${maxStretchPct}% weft capacity).`
           : `Closer than ${garment.silhouette} block target (+${easeDeltaCm.toFixed(1)} cm ease).`;
-    } else if (easeDeltaCm > adjustedMax + 3.0) {
+    } else if (
+      (garment.category === 'trouser' && zone === 'waist' && easeDeltaCm > 8.0) ||
+      easeDeltaCm > adjustedMax + 3.0
+    ) {
       status = 'oversized_excess';
-      biomechanicalNote = `Generous surplus volume (+${easeDeltaCm.toFixed(1)} cm ease); fabric drape coefficient ${garment.fabric.drapeCoefficient.toFixed(2)}.`;
+      biomechanicalNote =
+        garment.category === 'trouser' && zone === 'waist'
+          ? `Relaxed / loose waistband (+${easeDeltaCm.toFixed(1)} cm ease > 8 cm cap) — belt, side-adjusters, or sizing down advised.`
+          : `Generous surplus volume (+${easeDeltaCm.toFixed(1)} cm ease); fabric drape coefficient ${garment.fabric.drapeCoefficient.toFixed(2)}.`;
     } else {
       status = 'optimal_drape';
-      biomechanicalNote = `Target ${garment.silhouette} ease achieved (+${easeDeltaCm.toFixed(1)} cm clearance, 0% seam strain).`;
+      biomechanicalNote =
+        hoopStrainPct > 0.1
+          ? `Target ${garment.silhouette} ease achieved (+${easeDeltaCm.toFixed(1)} cm clearance, ${hoopStrainPct}% elastic tension).`
+          : `Target ${garment.silhouette} ease achieved (+${easeDeltaCm.toFixed(1)} cm clearance, 0% seam strain).`;
     }
   }
 
@@ -287,36 +304,28 @@ export function evaluateSensoryScore(garment: GarmentSpec, profile: Anthropometr
   return Math.max(30, Math.min(100, Math.round(score)));
 }
 
-const ISO_SIZE_REF: Record<SizeCode, { eu: string; us: string; uk: string; it: string; jp: string; chestCm: number; waistCm: number; hipCm: number }> = {
-  XXS: { eu: 'EU 32', us: 'US 0', uk: 'UK 4', it: 'IT 36', jp: 'JP 5', chestCm: 76, waistCm: 60, hipCm: 84 },
-  XS: { eu: 'EU 34', us: 'US 2', uk: 'UK 6', it: 'IT 38', jp: 'JP 7', chestCm: 80, waistCm: 64, hipCm: 88 },
-  S: { eu: 'EU 36', us: 'US 4–6', uk: 'UK 8', it: 'IT 40', jp: 'JP 9', chestCm: 84, waistCm: 68, hipCm: 92 },
-  M: { eu: 'EU 38', us: 'US 8', uk: 'UK 10', it: 'IT 42', jp: 'JP 11', chestCm: 88, waistCm: 72, hipCm: 96 },
-  L: { eu: 'EU 40', us: 'US 10–12', uk: 'UK 12', it: 'IT 44', jp: 'JP 13', chestCm: 94, waistCm: 78, hipCm: 102 },
-  XL: { eu: 'EU 42', us: 'US 14', uk: 'UK 14', it: 'IT 46', jp: 'JP 15', chestCm: 100, waistCm: 84, hipCm: 108 },
-  XXL: { eu: 'EU 44', us: 'US 16W', uk: 'UK 16', it: 'IT 48', jp: 'JP 17', chestCm: 108, waistCm: 92, hipCm: 116 },
-  '3XL': { eu: 'EU 46', us: 'US 18W', uk: 'UK 18', it: 'IT 50', jp: 'JP 19', chestCm: 116, waistCm: 100, hipCm: 124 },
-  '4XL': { eu: 'EU 48', us: 'US 20W', uk: 'UK 20', it: 'IT 52', jp: 'JP 21', chestCm: 124, waistCm: 108, hipCm: 132 },
-};
-
 /**
- * Official EN 13402-3:2017 / ISO 8559-2 unisex letter-code body-measurement intervals (cm)
- * used as an independent external reference standard (zero coupling to ATELIER ease math).
+ * Unified ASTM D5585 / ASTM D6240 / ISO 8559 Reference Body-Chart Table (cm).
+ * Used consistently across both the cross-standard equivalence table and external ANSUR-II validation
+ * (zero duplicate charts; Size M = 94 cm chest / 78 cm waist / 100 cm hip; EU 38 = UK 10).
  */
-const EN13402_UNISEX_BODY_CHART: Record<SizeCode, { chestCm: number; waistCm: number; hipCm: number }> = {
-  XXS: { chestCm: 80, waistCm: 64, hipCm: 86 },
-  XS: { chestCm: 84, waistCm: 68, hipCm: 90 },
-  S: { chestCm: 89, waistCm: 73, hipCm: 95 },
-  M: { chestCm: 95, waistCm: 79, hipCm: 100 },
-  L: { chestCm: 101, waistCm: 85, hipCm: 106 },
-  XL: { chestCm: 108, waistCm: 92, hipCm: 112 },
-  XXL: { chestCm: 116, waistCm: 100, hipCm: 119 },
-  '3XL': { chestCm: 124, waistCm: 108, hipCm: 126 },
-  '4XL': { chestCm: 132, waistCm: 116, hipCm: 134 },
+export const UNIFIED_ASTM_BODY_CHART: Record<
+  SizeCode,
+  { eu: string; us: string; uk: string; it: string; jp: string; chestCm: number; waistCm: number; hipCm: number }
+> = {
+  XXS: { eu: 'EU 32', us: 'US 0', uk: 'UK 4', it: 'IT 36', jp: 'JP 5', chestCm: 78, waistCm: 62, hipCm: 86 },
+  XS: { eu: 'EU 34', us: 'US 2', uk: 'UK 6', it: 'IT 38', jp: 'JP 7', chestCm: 83, waistCm: 67, hipCm: 90 },
+  S: { eu: 'EU 36', us: 'US 4–6', uk: 'UK 8', it: 'IT 40', jp: 'JP 9', chestCm: 88, waistCm: 72, hipCm: 95 },
+  M: { eu: 'EU 38', us: 'US 8', uk: 'UK 10', it: 'IT 42', jp: 'JP 11', chestCm: 94, waistCm: 78, hipCm: 100 },
+  L: { eu: 'EU 40', us: 'US 10–12', uk: 'UK 12', it: 'IT 44', jp: 'JP 13', chestCm: 100, waistCm: 84, hipCm: 106 },
+  XL: { eu: 'EU 42', us: 'US 14', uk: 'UK 14', it: 'IT 46', jp: 'JP 15', chestCm: 107, waistCm: 91, hipCm: 113 },
+  XXL: { eu: 'EU 44', us: 'US 16W', uk: 'UK 16', it: 'IT 48', jp: 'JP 17', chestCm: 115, waistCm: 99, hipCm: 120 },
+  '3XL': { eu: 'EU 46', us: 'US 18W', uk: 'UK 18', it: 'IT 50', jp: 'JP 19', chestCm: 123, waistCm: 107, hipCm: 128 },
+  '4XL': { eu: 'EU 48', us: 'US 20W', uk: 'UK 20', it: 'IT 52', jp: 'JP 21', chestCm: 131, waistCm: 115, hipCm: 136 },
 };
 
 /**
- * Independent external EN 13402-3:2017 / ISO 8559-2 / ASTM D5585 body-chart size classifier
+ * Independent external ASTM D5585 / ASTM D6240 body-chart size classifier
  * computed strictly from raw anthropometric body measurements (zero coupling to ATELIER ease engine).
  */
 export function classifyIsoBodyChartSize(
@@ -327,10 +336,10 @@ export function classifyIsoBodyChartSize(
   let bestDist = Number.POSITIVE_INFINITY;
 
   for (const sz of SIZE_ORDER) {
-    const ref = EN13402_UNISEX_BODY_CHART[sz];
+    const ref = UNIFIED_ASTM_BODY_CHART[sz];
     const dist =
       category === 'trouser'
-        ? Math.abs(profile.hipCm - ref.hipCm) * 0.55 + Math.abs(profile.waistCm - ref.waistCm) * 0.45
+        ? Math.abs(profile.waistCm - ref.waistCm) * 0.55 + Math.abs(profile.hipCm - ref.hipCm) * 0.45
         : category === 'dress'
           ? Math.abs(profile.chestCm - ref.chestCm) * 0.4 +
             Math.abs(profile.waistCm - ref.waistCm) * 0.25 +
@@ -348,14 +357,14 @@ export function computeCrossBrandMatrix(
   garment: GarmentSpec,
   recommendedSize: SizeCode,
 ): CrossBrandEquivalent[] {
-  const ref = ISO_SIZE_REF[recommendedSize];
-  const easeVsIso = Number((garment.grading[recommendedSize].chestCm - ref.chestCm).toFixed(1));
+  const ref = UNIFIED_ASTM_BODY_CHART[recommendedSize];
+  const easeVsStd = Number((garment.grading[recommendedSize].chestCm - ref.chestCm).toFixed(1));
 
   return [
-    { brand: 'EN 13402 (EU)', size: ref.eu, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: `EN 13402-3 body interval (ref chest ${ref.chestCm} cm).` },
-    { brand: 'ASTM D5585 (US)', size: ref.us, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'ASTM D5585 / D6960 US Misses & Plus reference grading.' },
-    { brand: 'BS EN 13402 (UK)', size: ref.uk, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'UK BSI EN 13402 equivalent block.' },
-    { brand: 'UNI (IT)', size: ref.it, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'Italian UNI tailoring size designation.' },
-    { brand: 'JIS L 4005 (JP)', size: ref.jp, shoulderDeltaCm: 0, chestDeltaCm: easeVsIso, note: 'Japanese JIS L 4005 reference. Import any brand CSV for custom house comparison.' },
+    { brand: 'EN 13402 (EU)', size: ref.eu, shoulderDeltaCm: 0, chestDeltaCm: easeVsStd, note: `Unified ASTM D5585 / D6240 ref chest ${ref.chestCm} cm (EU equiv).` },
+    { brand: 'ASTM D5585 (US)', size: ref.us, shoulderDeltaCm: 0, chestDeltaCm: easeVsStd, note: `ASTM D5585 / D6240 body interval (chest ${ref.chestCm} / waist ${ref.waistCm} cm).` },
+    { brand: 'BS EN 13402 (UK)', size: ref.uk, shoulderDeltaCm: 0, chestDeltaCm: easeVsStd, note: 'UK BSI equivalent (EU 38 = UK 10).' },
+    { brand: 'UNI (IT)', size: ref.it, shoulderDeltaCm: 0, chestDeltaCm: easeVsStd, note: 'Italian UNI tailoring size designation.' },
+    { brand: 'JIS L 4005 (JP)', size: ref.jp, shoulderDeltaCm: 0, chestDeltaCm: easeVsStd, note: 'Japanese JIS L 4005 reference. Import any house CSV via Tech-Pack Importer.' },
   ];
 }

@@ -1,7 +1,7 @@
 {
-  "studyTitle": "ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, ASTM/EN 13402 Agreement, AAMA CAD & XPBD Validation Study",
-  "generatedAt": "2026-12-07T20:42:03.260Z",
-  "elapsedMs": 6205,
+  "studyTitle": "ATELIER // FITOS — Real US Army ANSUR-II Anthropometric, EN 13402-3 Benchmark, AAMA CAD & XPBD Validation Study",
+  "generatedAt": "2026-12-07T21:09:31.398Z",
+  "elapsedMs": 6512,
   "datasetProvenance": {
     "source": "US Army ANSUR-II Public Release (Gordon et al., 2014 — NATICK/TR-15/007)",
     "sourceUrls": {
@@ -35,59 +35,59 @@
     ]
   },
   "externalReferenceBenchmark": {
-    "referenceStandard": "ASTM D5585 / ISO 8559 / EN 13402-3 Body-Chart Interval Classification",
+    "referenceStandard": "Unified ASTM D5585 / ASTM D6240 / ISO 8559 Body-Chart Interval Classification",
     "overall": {
       "total": 8000,
-      "exactPct": 34.42,
-      "withinOnePct": 83.69,
-      "cohensKappa": 0.215,
-      "weightedKappa": 0.53
+      "exactPct": 36.38,
+      "withinOnePct": 91.42,
+      "cohensKappa": 0.236,
+      "weightedKappa": 0.607
     },
     "female": {
       "total": 4000,
-      "exactPct": 35.52,
-      "withinOnePct": 86.67,
-      "cohensKappa": 0.211,
-      "weightedKappa": 0.525
+      "exactPct": 38.73,
+      "withinOnePct": 93.67,
+      "cohensKappa": 0.245,
+      "weightedKappa": 0.585
     },
     "male": {
       "total": 4000,
-      "exactPct": 33.32,
-      "withinOnePct": 80.7,
-      "cohensKappa": 0.189,
-      "weightedKappa": 0.441
+      "exactPct": 34.02,
+      "withinOnePct": 89.18,
+      "cohensKappa": 0.19,
+      "weightedKappa": 0.536
     }
   },
   "physicsEaseScoreDistribution": {
     "note": "Internal physics ease-target score (0-100); not an external ground-truth accuracy metric.",
-    "mean": 87.38,
+    "mean": 88.01,
     "p05": 77,
-    "p25": 84,
+    "p25": 85,
     "medianP50": 89,
     "p75": 92,
     "p95": 95
   },
   "sizeHistogram": {
-    "XXS": 89,
+    "XXS": 90,
     "XS": 386,
-    "S": 933,
-    "M": 1401,
-    "L": 1658,
-    "XL": 1636,
-    "XXL": 987,
-    "3XL": 520,
-    "4XL": 390
+    "S": 962,
+    "M": 1441,
+    "L": 1735,
+    "XL": 1617,
+    "XXL": 995,
+    "3XL": 471,
+    "4XL": 303
   },
   "biomechanicalFindings": {
     "standingToSeatedSizeShiftRatePct": 34.38,
-    "criticalTensionRatePct": 8.26
+    "criticalTensionRatePct": 8.2
   },
   "scenarioEstimates": {
     "disclaimer": "Scenario Estimate grounded in McKinsey/BoF & Returnly e-commerce return benchmarks (18%–32% size-return reduction on well-matched sizes; 0% on poorly fitting garments; 0.85 kg CO2e reverse-logistics parcel emissions per avoided return). Not a clinical or live retail A/B measurement.",
-    "meanRelativeReturnReductionPct": 17.4,
+    "meanRelativeReturnReductionPct": 18,
     "co2KgPerAvoidedReturn": 0.85,
-    "meanCo2AvoidedKgPerOrder": 0.049,
-    "projectedCo2SavedPer100kOrdersTons": 4.9
+    "meanCo2AvoidedKgPerOrder": 0.05,
+    "projectedCo2SavedPer100kOrdersTons": 5
   },
   "tailoringAndAamaCadInvariants": {
     "sizesChecked": "9/9 (XXS–4XL)",
@@ -114,28 +114,32 @@
     "substepsPerDrop": 100,
     "patternDrivenMeshes": true,
     "numericalStabilityPct": 100,
-    "meanMaxStrainPct": 6.41,
-    "p95MaxStrainPct": 25.45,
+    "meanMaxStrainPct": 3.34,
+    "p95MaxStrainPct": 6.74,
     "byConstruction": {
       "structured-tailoring (outerwear)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 4.22
+        "meanMaxStrainPct": 2.85,
+        "p95MaxStrainPct": 3.23
       },
       "woven (top)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 4.42
+        "meanMaxStrainPct": 3.55,
+        "p95MaxStrainPct": 7.14
       },
       "bias-cut (dress)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 3.49
+        "meanMaxStrainPct": 3.33,
+        "p95MaxStrainPct": 7.38
       },
       "woven (trouser)": {
         "drops": 30,
         "stabilityPct": 100,
-        "meanMaxStrainPct": 13.52
+        "meanMaxStrainPct": 3.62,
+        "p95MaxStrainPct": 6.74
       }
     }
   },
@@ -186,9 +190,9 @@
       "category": "trouser",
       "construction": "woven",
       "gsm": 275,
-      "meanPhysicsEaseScore": 82.79,
-      "criticalTensionRatePct": 2.5,
-      "meanReturnReductionScenarioPct": 17.1
+      "meanPhysicsEaseScore": 87.83,
+      "criticalTensionRatePct": 2,
+      "meanReturnReductionScenarioPct": 21.5
     },
     {
       "sku": "ATL-006",

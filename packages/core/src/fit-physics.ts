@@ -3,6 +3,7 @@ import {
   FIT_PREF_OFFSET_CM,
   SIZE_ORDER,
   TARGET_EASE_BANDS,
+  TROUSER_WAIST_EASE_BANDS,
   applyLengthVariant,
   computeCrossBrandMatrix,
   computeEffectiveBodyDimensions,
@@ -70,8 +71,9 @@ function simulateSingleSize(
     );
   }
 
+  const waistBand = garment.category === 'trouser' ? TROUSER_WAIST_EASE_BANDS[garment.silhouette] : bands.waist;
   allZones.push(
-    evaluateZone('waist', effective.waistCm, garmentDims.waistCm, bands.waist, garment, prefOffset),
+    evaluateZone('waist', effective.waistCm, garmentDims.waistCm, waistBand, garment, prefOffset),
     evaluateZone('hip', effective.hipCm, garmentDims.hipCm, bands.hip, garment, prefOffset),
   );
 
@@ -180,6 +182,8 @@ export function simulateGarmentFit(
   let verdict: FitSimulationResult['verdict'] = 'ideal_fit';
   let summary = '';
 
+  const maxZoneStrainPct = Math.max(0, ...activeSim.zones.map((z) => z.hoopStrainPct));
+
   if (postureMode === 'seated') {
     verdict =
       criticalZones.length > 0 && bestIdx > activeIdx
@@ -197,7 +201,10 @@ export function simulateGarmentFit(
     activeSim.overallFitScore >= 86
   ) {
     verdict = 'ideal_fit';
-    summary = `Size ${activeSize} (${recommendedLength}) delivers architectural ${garment.silhouette} drape across all primary zones with zero seam strain.`;
+    summary =
+      maxZoneStrainPct > 0.1
+        ? `Size ${activeSize} (${recommendedLength}) delivers architectural ${garment.silhouette} drape across all primary zones (${maxZoneStrainPct}% max elastic tension).`
+        : `Size ${activeSize} (${recommendedLength}) delivers architectural ${garment.silhouette} drape across all primary zones with zero seam strain.`;
   } else if (
     activeSize === bestSize &&
     criticalZones.length === 0 &&

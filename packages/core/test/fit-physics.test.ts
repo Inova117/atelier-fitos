@@ -179,6 +179,20 @@ describe('Anisotropic Garment Fit Physics Engine', () => {
     expect(chestR.targetEaseRangeCm[0]).toBeGreaterThan(chestT.targetEaseRangeCm[0]);
   });
 
+  it('flags trouser waist ease > 8 cm as oversized_excess and never claims zero seam strain when strain > 0.1%', () => {
+    const trouser = getGarmentBySku('ATL-005')!;
+    const looseTrouserSim = simulateGarmentFit(trouser, { ...baseProfile, waistCm: 73, hipCm: 98 }, { selectedSize: 'L' });
+    const waistZone = looseTrouserSim.zones.find((z) => z.zone === 'waist')!;
+    expect(waistZone.easeDeltaCm).toBeGreaterThan(8.0);
+    expect(waistZone.status).toBe('oversized_excess');
+
+    const sculptKnit = getGarmentBySku('ATL-006')!;
+    const knitSim = simulateGarmentFit(sculptKnit, baseProfile, { selectedSize: 'M' });
+    if (knitSim.zones.some((z) => z.hoopStrainPct > 0.1)) {
+      expect(knitSim.summary.toLowerCase()).not.toContain('zero seam strain');
+    }
+  });
+
   it('evaluates trousers solely on waist, hip, and length (no shoulder/chest/sleeve zones)', () => {
     const trouser = getGarmentBySku('ATL-005')!;
     const sim = simulateGarmentFit(trouser, baseProfile);

@@ -221,7 +221,9 @@ export function FittingRoomStudio({
                     ? 'MEDIAPIPE POSE 33-PT + SOBEL'
                     : 'CIELAB + SOBEL SILHOUETTE'}
                 {' · '}
-                {Math.round(activeProfile.calibrationConfidence * 100)}% CONF
+                {sim
+                  ? `${sim.confidenceScore}% · ${sim.measurementProvenanceLabel ?? 'PROVENANCE'}`
+                  : `${Math.round(activeProfile.calibrationConfidence * 100)}% CALIBRATION`}
               </span>
               <span className="font-mono" style={{ fontSize: 10, color: 'var(--ink-secondary)', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                 <span>SH {activeProfile.shoulderWidthCm}</span>

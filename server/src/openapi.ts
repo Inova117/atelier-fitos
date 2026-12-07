@@ -6,7 +6,7 @@ export function buildOpenApiSpec() {
       version: '7.0.0',
       summary: 'Computational Garment Fit Physics, XPBD Cloth Simulation, Industrial CAD & Virtual Try-On OS',
       description:
-        'Production REST API for ATELIER // FITOS powering anthropometric passports, anisotropic fit physics (XXS–4XL, Standing & Seated Adaptive), Clothsy AI v1 server-side VTON proxy, digital wardrobe graphs, and merchant zero-return telemetry.',
+        'Production REST API for ATELIER // FITOS powering anthropometric passports, anisotropic fit physics (XXS–4XL, Standing & Seated Adaptive), Clothsy AI v1 server-side VTON proxy, digital wardrobe graphs, and merchant return-reduction telemetry.',
     },
     servers: [{ url: '/', description: 'Active ATELIER // FITOS server instance' }],
     tags: [
@@ -15,7 +15,7 @@ export function buildOpenApiSpec() {
       { name: 'Profiles', description: 'Anthropometric Passport persistence & CIEDE2000 skin colorimetry' },
       { name: 'Fit & Try-On', description: 'Anisotropic fit physics simulation & audited Clothsy AI v1 proxy' },
       { name: 'Wardrobe', description: 'Digital closet items & AI compatibility advisor' },
-      { name: 'Merchant', description: 'Embeddable Shadow-DOM SDK telemetry & zero-return ROI analytics' },
+      { name: 'Merchant', description: 'Embeddable Shadow-DOM SDK telemetry & return-reduction scenario ROI analytics' },
     ],
     components: {
       securitySchemes: {

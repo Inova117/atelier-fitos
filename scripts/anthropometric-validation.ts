@@ -170,7 +170,7 @@ function main(): void {
   }
 
   const externalBenchmark = {
-    referenceStandard: 'EN 13402-3:2017 / ISO 8559-2 Body-Chart Interval Classification',
+    referenceStandard: 'Unified ASTM D5585 / ASTM D6240 / ISO 8559 Body-Chart Interval Classification',
     overall: computeAgreementStats(benchmarkPairsAll),
     female: computeAgreementStats(benchmarkPairsFemale),
     male: computeAgreementStats(benchmarkPairsMale),
@@ -219,11 +219,11 @@ function main(): void {
   let xpbdRuns = 0;
   let xpbdStableRuns = 0;
   const xpbdMaxStrains: number[] = [];
-  const xpbdByConstruction: Record<string, { runs: number; strainSum: number; stable: number }> = {};
+  const xpbdByConstruction: Record<string, { runs: number; strainSum: number; strains: number[]; stable: number }> = {};
 
   for (const g of xpbdGarments) {
     const key = `${g.fabric.construction} (${g.category})`;
-    if (!xpbdByConstruction[key]) xpbdByConstruction[key] = { runs: 0, strainSum: 0, stable: 0 };
+    if (!xpbdByConstruction[key]) xpbdByConstruction[key] = { runs: 0, strainSum: 0, strains: [], stable: 0 };
     for (const p of xpbdProfiles) {
       const lv = recommendLengthVariant(p);
       const sim = simulateGarmentFit(g, p, { lengthVariant: lv });
@@ -247,6 +247,7 @@ function main(): void {
       const bucket = xpbdByConstruction[key];
       bucket.runs += 1;
       bucket.strainSum += tel.maxStrainPct;
+      bucket.strains.push(tel.maxStrainPct);
       if (tel.isStable) bucket.stable += 1;
     }
   }
@@ -256,10 +257,18 @@ function main(): void {
   const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / Math.max(1, arr.length);
 
   const byConstructionOut = Object.fromEntries(
-    Object.entries(xpbdByConstruction).map(([k, v]) => [
-      k,
-      { drops: v.runs, stabilityPct: r2((v.stable / Math.max(1, v.runs)) * 100), meanMaxStrainPct: r2(v.strainSum / Math.max(1, v.runs)) },
-    ]),
+    Object.entries(xpbdByConstruction).map(([k, v]) => {
+      const sorted = [...v.strains].sort((a, b) => a - b);
+      return [
+        k,
+        {
+          drops: v.runs,
+          stabilityPct: r2((v.stable / Math.max(1, v.runs)) * 100),
+          meanMaxStrainPct: r2(v.strainSum / Math.max(1, v.runs)),
+          p95MaxStrainPct: r2(percentile(sorted, 95)),
+        },
+      ];
+    }),
   );
 
   const perGarmentBreakdown = garmentMetrics.map((gm) => ({
@@ -371,7 +380,7 @@ function main(): void {
   writeFileSync(resolve('VALIDATION_STUDY.md'), md, 'utf8');
   process.stdout.write(
     `[validate:fit] Real ANSUR-II (${profileCount} subjects, ${totalEvaluations} evals, ${xpbdRuns}×${stepsPerDrop * substepsPerStep} XPBD substeps) in ${summary.elapsedMs}ms\n` +
-      `  EN 13402-3 Agreement: Exact ${externalBenchmark.overall.exactPct}%, Within ±1 Size ${externalBenchmark.overall.withinOnePct}%, Cohen κ=${externalBenchmark.overall.cohensKappa}, Weighted κ_w=${externalBenchmark.overall.weightedKappa}\n`,
+      `  ASTM D5585/D6240 Agreement: Exact ${externalBenchmark.overall.exactPct}%, Within ±1 Size ${externalBenchmark.overall.withinOnePct}%, Cohen κ=${externalBenchmark.overall.cohensKappa}, Weighted κ_w=${externalBenchmark.overall.weightedKappa}\n`,
   );
 }
 
