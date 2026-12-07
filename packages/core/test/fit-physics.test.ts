@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EDITORIAL_CATALOG, getGarmentBySku } from '../src/catalog.js';
 import {
+  computeCrossBrandMatrix,
   computeEffectiveBodyDimensions,
   simulateGarmentFit,
 } from '../src/fit-physics.js';
@@ -27,13 +28,46 @@ const baseProfile: AnthropometricProfile = {
 };
 
 describe('Anisotropic Garment Fit Physics Engine', () => {
-  it('flags critical tensile strain on a rigid non-stretch woven shirt when undersized', () => {
+  it('flags critical tensile strain on a rigid non-stretch woven shirt when undersized and awards 0% return reduction', () => {
     const poplinShirt = getGarmentBySku('ATL-003')!;
     const simXS = simulateGarmentFit(poplinShirt, baseProfile, { selectedSize: 'XS' });
     const chestZone = simXS.zones.find((z) => z.zone === 'chest')!;
     expect(chestZone.status).toBe('critical_tension');
     expect(simXS.verdict).toBe('size_up_recommended');
-    expect(simXS.predictedReturnRiskPct).toBeGreaterThan(20);
+    expect(simXS.returnReductionPct).toBe(0);
+    expect(simXS.predictedReturnRiskPct).toBeGreaterThanOrEqual(simXS.baselineReturnRiskPct);
+  });
+
+  it('maps EU 38 = UK 10 accurately and derives honest measurement provenance score from source', () => {
+    const blazer = getGarmentBySku('ATL-001')!;
+    const tapeSim = simulateGarmentFit(blazer, { ...baseProfile, source: 'manual-tape', chestCm: 92, waistCm: 74, hipCm: 96, shoulderWidthCm: 41 });
+    const cvSim = simulateGarmentFit(blazer, { ...baseProfile, source: 'cv-vision', calibrationConfidence: 0.78, chestCm: 92, waistCm: 74, hipCm: 96, shoulderWidthCm: 41 });
+
+    expect(tapeSim.confidenceScore).toBeGreaterThan(cvSim.confidenceScore);
+    expect(tapeSim.measurementProvenanceLabel).toContain('TAPE');
+    expect(cvSim.measurementProvenanceLabel).toContain('CV');
+
+    const mMatrix = computeCrossBrandMatrix(blazer, 'M');
+    const euM = mMatrix.find((r) => r.brand.includes('EN 13402 (EU)'));
+    const ukM = mMatrix.find((r) => r.brand.includes('UK'));
+    expect(euM?.size).toBe('EU 38');
+    expect(ukM?.size).toBe('UK 10');
+  });
+
+  it('never claims zero seam strain when any zone is flagged oversized_excess', () => {
+    const blazer = getGarmentBySku('ATL-001')!;
+    const oversizedProfile: AnthropometricProfile = {
+      ...baseProfile,
+      chestCm: 96,
+      waistCm: 62,
+      hipCm: 84,
+      shoulderWidthCm: 43,
+    };
+    const sim = simulateGarmentFit(blazer, oversizedProfile, { selectedSize: 'M' });
+    const hasExcess = sim.zones.some((z) => z.status === 'oversized_excess');
+    if (hasExcess) {
+      expect(sim.summary.toLowerCase()).not.toContain('zero seam strain');
+    }
   });
 
   it('accommodates negative ease cleanly on high-stretch cashmere knit without false critical flags', () => {

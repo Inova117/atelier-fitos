@@ -23,6 +23,7 @@ import type {
 
 export {
   SIZE_ORDER,
+  classifyIsoBodyChartSize,
   computeCrossBrandMatrix,
   computeEffectiveBodyDimensions,
   evaluateSensoryScore,
@@ -154,12 +155,16 @@ export function simulateGarmentFit(
 
   let bestSize: SizeCode = 'M';
   let bestScore = -1;
+  let secondBestScore = -1;
 
   for (const s of SIZE_ORDER) {
     const sim = simulateSingleSize(garment, profile, s, recommendedLength, postureMode);
     if (sim.overallFitScore > bestScore) {
+      secondBestScore = bestScore;
       bestScore = sim.overallFitScore;
       bestSize = s;
+    } else if (sim.overallFitScore > secondBestScore) {
+      secondBestScore = sim.overallFitScore;
     }
   }
 
@@ -181,13 +186,26 @@ export function simulateGarmentFit(
         ? 'size_up_recommended'
         : criticalZones.length > 0
           ? 'alteration_advised'
-          : activeSize === bestSize && activeSim.overallFitScore >= 85
+          : activeSize === bestSize && activeSim.overallFitScore >= 85 && excessZones.length === 0
             ? 'ideal_fit'
             : 'good_with_character';
     summary = buildSeatedSummary(activeSize, bestSize, recommendedLength, activeSim.zones, garment);
-  } else if (activeSize === bestSize && criticalZones.length === 0 && activeSim.overallFitScore >= 86) {
+  } else if (
+    activeSize === bestSize &&
+    criticalZones.length === 0 &&
+    excessZones.length === 0 &&
+    activeSim.overallFitScore >= 86
+  ) {
     verdict = 'ideal_fit';
     summary = `Size ${activeSize} (${recommendedLength}) delivers architectural ${garment.silhouette} drape across all primary zones with zero seam strain.`;
+  } else if (
+    activeSize === bestSize &&
+    criticalZones.length === 0 &&
+    excessZones.length > 0 &&
+    activeSim.overallFitScore >= 80
+  ) {
+    verdict = 'ideal_fit';
+    summary = `Size ${activeSize} (${recommendedLength}) is the closest fit overall, with generous surplus volume at ${excessZones.map((z) => z.zone).join(', ')} and no tight seam tension.`;
   } else if (criticalZones.length > 0 && bestIdx > activeIdx) {
     verdict = 'size_up_recommended';
     summary = `Size ${activeSize} triggers tensile strain at ${criticalZones.map((z) => z.zone).join(', ')}. Size ${bestSize} resolves seam pressure cleanly.`;
@@ -218,25 +236,52 @@ export function simulateGarmentFit(
   const colorHarmonyScore = scoreGarmentSkinHarmony(garment.colorHex, profile.skinHex);
 
   // Literature-backed Scenario Estimate (McKinsey/BoF & Returnly benchmarks: 18%–32% relative reduction
-  // in size-driven returns; non-size returns like styling preference/color remain unchanged).
+  // on well-matched sizes; poorly fitting sizes receive 0% reduction and an elevated return-risk warning).
   const baselineReturnRiskPct = garment.category === 'trouser' || garment.category === 'dress' ? 36 : 32;
   const maxAchievableRelDrop = 0.32;
-  const fitQualityFrac = Math.max(0, Math.min(1, (activeSim.overallFitScore - 55) / 45));
-  const tensionDrag = Math.min(0.24, criticalZones.length * 0.12);
-  const relReduction = Math.max(
-    0,
-    Math.min(maxAchievableRelDrop, (0.14 + fitQualityFrac * 0.16 + profile.calibrationConfidence * 0.04) - tensionDrag),
-  );
-  const predictedReturnRiskPct = Number(
-    Math.max(baselineReturnRiskPct * (1 - maxAchievableRelDrop), Math.min(58, baselineReturnRiskPct * (1 - relReduction) + tensionDrag * 35)).toFixed(1),
-  );
+  const isPoorFit =
+    activeSim.overallFitScore < 65 ||
+    criticalZones.length >= 2 ||
+    (criticalZones.length >= 1 && activeSim.overallFitScore < 75) ||
+    excessZones.length >= 3;
+
+  let predictedReturnRiskPct: number;
+  if (isPoorFit) {
+    const poorFitPenalty = Math.min(26, criticalZones.length * 9 + excessZones.length * 3 + Math.max(0, 68 - activeSim.overallFitScore) * 0.4);
+    predictedReturnRiskPct = Number(Math.min(64, baselineReturnRiskPct + poorFitPenalty).toFixed(1));
+  } else {
+    const fitQualityFrac = Math.max(0, Math.min(1, (activeSim.overallFitScore - 65) / 35));
+    const tensionDrag = Math.min(0.2, criticalZones.length * 0.14 + excessZones.length * 0.03);
+    const relReduction = Math.max(
+      0,
+      Math.min(maxAchievableRelDrop, fitQualityFrac * 0.29 + profile.calibrationConfidence * 0.04 - tensionDrag),
+    );
+    predictedReturnRiskPct = Number(
+      Math.max(baselineReturnRiskPct * (1 - maxAchievableRelDrop), baselineReturnRiskPct * (1 - relReduction)).toFixed(1),
+    );
+  }
   const returnReductionPct = Number(
     Math.max(0, ((baselineReturnRiskPct - predictedReturnRiskPct) / baselineReturnRiskPct) * 100).toFixed(1),
   );
 
-  const confidenceScore = Math.round(
-    Math.min(99, 68 + profile.calibrationConfidence * 24 + (criticalZones.length === 0 ? 7 : 0)),
+  // Honest Measurement Provenance Score derived from input source + calibration + size-margin clarity
+  const sourceBase =
+    profile.source === 'manual-tape' ? 82 : profile.source === 'hybrid' ? 75 : 62;
+  const sourceScale =
+    profile.source === 'manual-tape' ? 13 : profile.source === 'hybrid' ? 14 : 20;
+  const scoreMargin = Math.max(0, bestScore - Math.max(0, secondBestScore));
+  const marginPenalty = scoreMargin < 3 ? 5 : 0;
+  const tensionPenalty = criticalZones.length > 0 ? 6 : 0;
+  const confidenceScore = Math.max(
+    45,
+    Math.min(96, Math.round(sourceBase + profile.calibrationConfidence * sourceScale - marginPenalty - tensionPenalty)),
   );
+  const measurementProvenanceLabel =
+    profile.source === 'manual-tape'
+      ? 'DIRECT TAPE / ANSUR'
+      : profile.source === 'hybrid'
+        ? 'HYBRID CV + TAPE'
+        : 'LOCAL CV ESTIMATE';
 
   return {
     sku: garment.sku,
@@ -245,6 +290,7 @@ export function simulateGarmentFit(
     postureMode,
     overallFitScore: activeSim.overallFitScore,
     confidenceScore,
+    measurementProvenanceLabel,
     recommendedSize: bestSize,
     recommendedLength,
     verdict,

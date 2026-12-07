@@ -16,15 +16,15 @@ interface Props {
 }
 
 const PRESETS = {
-  zaraCsv: {
-    label: 'Zara Studio Blazer (CSV cm)',
+  tailoredJacketCsv: {
+    label: 'Structured Tailored Jacket — Reference Spec (CSV cm)',
     meta: {
-      sku: 'ZRA-BLZ1',
-      name: 'Zara Studio Sharp-Shoulder Wool Blazer',
-      house: 'ZARA STUDIO',
+      sku: 'REF-JKT1',
+      name: 'Structured Tailored Jacket — Reference Spec',
+      house: 'ATELIER REFERENCE',
       category: 'outerwear' as GarmentCategory,
       silhouette: 'tailored' as SilhouetteBlock,
-      priceEur: 169,
+      priceEur: 320,
       colorName: 'Midnight Slate',
       colorHex: '#2B3038',
       composition: '100% Virgin Wool Gabardine (305 GSM)',
@@ -39,41 +39,18 @@ M,42.8,101,91,103,62.5,74
 L,44.4,107,97,109,63.5,75.5
 XL,46.0,113,103,115,64.5,77`,
   },
-  cosMarkdownIn: {
-    label: 'COS Architectural Coat (Markdown inches)',
+  wideTrouserJson: {
+    label: 'Wide-Leg Pleated Trouser — Reference Spec (JSON cm)',
     meta: {
-      sku: 'COS-CT9',
-      name: 'COS Double-Breasted Belted Wool Coat',
-      house: 'COS',
-      category: 'outerwear' as GarmentCategory,
-      silhouette: 'oversized' as SilhouetteBlock,
-      priceEur: 290,
-      colorName: 'Raw Camel',
-      colorHex: '#A78B6B',
-      composition: '80% Recycled Wool, 20% Polyamide (460 GSM)',
-      construction: 'structured-tailoring' as FabricConstruction,
-      gsm: 460,
-      weftStretchPct: 2.8,
-    },
-    chart: `| Size | Shoulder (in) | Chest (in) | Waist (in) | Hip (in) | Sleeve (in) | Length (in) |
-| --- | --- | --- | --- | --- | --- | --- |
-| XS | 17.8 | 42.5 | 41.0 | 44.0 | 24.0 | 44.0 |
-| S | 18.4 | 44.8 | 43.2 | 46.2 | 24.4 | 44.8 |
-| M | 19.0 | 47.0 | 45.5 | 48.5 | 24.8 | 45.6 |
-| L | 19.6 | 49.4 | 48.0 | 51.0 | 25.2 | 46.4 |`,
-  },
-  uniqloJson: {
-    label: 'Uniqlo U Wide Pleated Trouser (JSON)',
-    meta: {
-      sku: 'UNQ-TR4',
-      name: 'Uniqlo U Brushed Cotton Wide Trouser',
-      house: 'UNIQLO U',
+      sku: 'REF-TRS1',
+      name: 'Wide-Leg Pleated Trouser — Reference Spec',
+      house: 'ATELIER REFERENCE',
       category: 'trouser' as GarmentCategory,
       silhouette: 'relaxed' as SilhouetteBlock,
-      priceEur: 59,
+      priceEur: 240,
       colorName: 'Charcoal Moss',
       colorHex: '#3C403B',
-      composition: '98% Cotton Twill, 2% Elastane (290 GSM)',
+      composition: '98% Compact Wool Twill, 2% Elastane (290 GSM)',
       construction: 'woven' as FabricConstruction,
       gsm: 290,
       weftStretchPct: 5.5,
@@ -90,11 +67,34 @@ XL,46.0,113,103,115,64.5,77`,
       2,
     ),
   },
+  biasSlipMarkdownIn: {
+    label: 'Bias-Cut Slip — Reference Spec (Markdown inches)',
+    meta: {
+      sku: 'REF-SLP1',
+      name: 'Bias-Cut Slip — Reference Spec',
+      house: 'ATELIER REFERENCE',
+      category: 'dress' as GarmentCategory,
+      silhouette: 'tailored' as SilhouetteBlock,
+      priceEur: 290,
+      colorName: 'Venetian Clay',
+      colorHex: '#8C4A3B',
+      composition: '100% 30-Momme Mulberry Silk Satin (130 GSM)',
+      construction: 'bias-cut' as FabricConstruction,
+      gsm: 130,
+      weftStretchPct: 11.5,
+    },
+    chart: `| Size | Shoulder (in) | Chest (in) | Waist (in) | Hip (in) | Sleeve (in) | Length (in) |
+| --- | --- | --- | --- | --- | --- | --- |
+| XS | 14.2 | 33.5 | 27.5 | 36.5 | 0 | 45.0 |
+| S | 14.8 | 35.5 | 29.5 | 38.5 | 0 | 46.0 |
+| M | 15.4 | 37.8 | 31.8 | 40.8 | 0 | 47.0 |
+| L | 16.0 | 40.2 | 34.2 | 43.2 | 0 | 48.0 |`,
+  },
 };
 
 export function TechPackImporterModal({ onClose, onImported }: Props) {
-  const [meta, setMeta] = useState(PRESETS.zaraCsv.meta);
-  const [rawSizeChart, setRawSizeChart] = useState(PRESETS.zaraCsv.chart);
+  const [meta, setMeta] = useState(PRESETS.tailoredJacketCsv.meta);
+  const [rawSizeChart, setRawSizeChart] = useState(PRESETS.tailoredJacketCsv.chart);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TechPackParseResult | null>(null);
@@ -133,9 +133,9 @@ export function TechPackImporterModal({ onClose, onImported }: Props) {
       >
         <div className="panel-header" style={{ background: 'var(--bg-surface)' }}>
           <div>
-            <div className="kicker">BRAND TECH-PACK &amp; SIZE-CHART COMPILER</div>
+            <div className="kicker">GARMENT TECH-PACK &amp; SIZE-CHART COMPILER</div>
             <h3 className="editorial-title" style={{ fontSize: 24, marginTop: 2 }}>
-              Import Real Brand Garment Spec (CSV / Markdown / JSON)
+              Import Garment Spec Sheet (CSV / Markdown / JSON)
             </h3>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close">
@@ -145,7 +145,7 @@ export function TechPackImporterModal({ onClose, onImported }: Props) {
 
         <form className="panel-body" onSubmit={handleImport} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="kicker">LOAD REAL BRAND PRESET:</span>
+            <span className="kicker">ATELIER REFERENCE ARCHETYPES:</span>
             {(Object.keys(PRESETS) as Array<keyof typeof PRESETS>).map((key) => (
               <button
                 key={key}

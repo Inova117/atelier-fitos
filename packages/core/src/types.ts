@@ -125,8 +125,9 @@ export interface FitSimulationResult {
   size: SizeCode;
   lengthVariant: LengthVariant;
   postureMode: PostureMode;
-  overallFitScore: number; // 0-100
-  confidenceScore: number; // 0-100
+  overallFitScore: number; // 0-100 (physics ease-target score)
+  confidenceScore: number; // 0-100 (measurement provenance + margin certainty)
+  measurementProvenanceLabel?: string;
   recommendedSize: SizeCode;
   recommendedLength: LengthVariant;
   verdict: 'ideal_fit' | 'good_with_character' | 'size_up_recommended' | 'size_down_recommended' | 'alteration_advised';

@@ -92,7 +92,7 @@ export function FitPhysicsPanel({
             </div>
 
             <div style={{ textAlign: 'right' }}>
-              <div className="kicker">FIT INDEX</div>
+              <div className="kicker">EASE SCORE</div>
               <div
                 className="font-editorial"
                 style={{
@@ -108,8 +108,8 @@ export function FitPhysicsPanel({
               >
                 {sim.overallFitScore}
               </div>
-              <div className="font-mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                {sim.confidenceScore}% CONF
+              <div className="font-mono" style={{ fontSize: 9, color: 'var(--ink-muted)', marginTop: 2 }}>
+                {sim.confidenceScore}% · {sim.measurementProvenanceLabel ?? 'PROVENANCE'}
               </div>
             </div>
           </div>
@@ -175,12 +175,19 @@ export function FitPhysicsPanel({
                 <span style={{ textDecoration: 'line-through', color: 'var(--ink-muted)', fontSize: 11, marginRight: 5 }}>
                   {sim.baselineReturnRiskPct}%
                 </span>
-                <span style={{ color: 'var(--strain-optimal)', fontWeight: 600 }}>
+                <span
+                  style={{
+                    color: sim.returnReductionPct > 0 ? 'var(--strain-optimal)' : 'var(--strain-critical)',
+                    fontWeight: 600,
+                  }}
+                >
                   {sim.predictedReturnRiskPct}%
                 </span>
               </div>
               <div className="font-mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
-                −{sim.returnReductionPct}% EST. (18–32% BENCH)
+                {sim.returnReductionPct > 0
+                  ? `−${sim.returnReductionPct}% EST. (18–32% BENCH)`
+                  : '0% REDUCTION — FIT WARNING'}
               </div>
             </div>
             <div>

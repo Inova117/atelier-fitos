@@ -287,17 +287,62 @@ export function evaluateSensoryScore(garment: GarmentSpec, profile: Anthropometr
   return Math.max(30, Math.min(100, Math.round(score)));
 }
 
-const ISO_SIZE_REF: Record<SizeCode, { eu: string; us: string; uk: string; it: string; jp: string; chestCm: number }> = {
-  XXS: { eu: 'EU 32', us: 'US 0', uk: 'UK 4', it: 'IT 36', jp: 'JP 5', chestCm: 76 },
-  XS: { eu: 'EU 34', us: 'US 2', uk: 'UK 6', it: 'IT 38', jp: 'JP 7', chestCm: 80 },
-  S: { eu: 'EU 36', us: 'US 4–6', uk: 'UK 8–10', it: 'IT 40', jp: 'JP 9', chestCm: 84 },
-  M: { eu: 'EU 38', us: 'US 8', uk: 'UK 12', it: 'IT 42', jp: 'JP 11', chestCm: 88 },
-  L: { eu: 'EU 40', us: 'US 10–12', uk: 'UK 14', it: 'IT 44', jp: 'JP 13', chestCm: 94 },
-  XL: { eu: 'EU 42', us: 'US 14', uk: 'UK 16', it: 'IT 46', jp: 'JP 15', chestCm: 100 },
-  XXL: { eu: 'EU 44', us: 'US 16W', uk: 'UK 18', it: 'IT 48', jp: 'JP 17', chestCm: 108 },
-  '3XL': { eu: 'EU 46', us: 'US 18W', uk: 'UK 20', it: 'IT 50', jp: 'JP 19', chestCm: 116 },
-  '4XL': { eu: 'EU 48', us: 'US 20W', uk: 'UK 22', it: 'IT 52', jp: 'JP 21', chestCm: 124 },
+const ISO_SIZE_REF: Record<SizeCode, { eu: string; us: string; uk: string; it: string; jp: string; chestCm: number; waistCm: number; hipCm: number }> = {
+  XXS: { eu: 'EU 32', us: 'US 0', uk: 'UK 4', it: 'IT 36', jp: 'JP 5', chestCm: 76, waistCm: 60, hipCm: 84 },
+  XS: { eu: 'EU 34', us: 'US 2', uk: 'UK 6', it: 'IT 38', jp: 'JP 7', chestCm: 80, waistCm: 64, hipCm: 88 },
+  S: { eu: 'EU 36', us: 'US 4–6', uk: 'UK 8', it: 'IT 40', jp: 'JP 9', chestCm: 84, waistCm: 68, hipCm: 92 },
+  M: { eu: 'EU 38', us: 'US 8', uk: 'UK 10', it: 'IT 42', jp: 'JP 11', chestCm: 88, waistCm: 72, hipCm: 96 },
+  L: { eu: 'EU 40', us: 'US 10–12', uk: 'UK 12', it: 'IT 44', jp: 'JP 13', chestCm: 94, waistCm: 78, hipCm: 102 },
+  XL: { eu: 'EU 42', us: 'US 14', uk: 'UK 14', it: 'IT 46', jp: 'JP 15', chestCm: 100, waistCm: 84, hipCm: 108 },
+  XXL: { eu: 'EU 44', us: 'US 16W', uk: 'UK 16', it: 'IT 48', jp: 'JP 17', chestCm: 108, waistCm: 92, hipCm: 116 },
+  '3XL': { eu: 'EU 46', us: 'US 18W', uk: 'UK 18', it: 'IT 50', jp: 'JP 19', chestCm: 116, waistCm: 100, hipCm: 124 },
+  '4XL': { eu: 'EU 48', us: 'US 20W', uk: 'UK 20', it: 'IT 52', jp: 'JP 21', chestCm: 124, waistCm: 108, hipCm: 132 },
 };
+
+/**
+ * Official EN 13402-3:2017 / ISO 8559-2 unisex letter-code body-measurement intervals (cm)
+ * used as an independent external reference standard (zero coupling to ATELIER ease math).
+ */
+const EN13402_UNISEX_BODY_CHART: Record<SizeCode, { chestCm: number; waistCm: number; hipCm: number }> = {
+  XXS: { chestCm: 80, waistCm: 64, hipCm: 86 },
+  XS: { chestCm: 84, waistCm: 68, hipCm: 90 },
+  S: { chestCm: 89, waistCm: 73, hipCm: 95 },
+  M: { chestCm: 95, waistCm: 79, hipCm: 100 },
+  L: { chestCm: 101, waistCm: 85, hipCm: 106 },
+  XL: { chestCm: 108, waistCm: 92, hipCm: 112 },
+  XXL: { chestCm: 116, waistCm: 100, hipCm: 119 },
+  '3XL': { chestCm: 124, waistCm: 108, hipCm: 126 },
+  '4XL': { chestCm: 132, waistCm: 116, hipCm: 134 },
+};
+
+/**
+ * Independent external EN 13402-3:2017 / ISO 8559-2 / ASTM D5585 body-chart size classifier
+ * computed strictly from raw anthropometric body measurements (zero coupling to ATELIER ease engine).
+ */
+export function classifyIsoBodyChartSize(
+  profile: Pick<AnthropometricProfile, 'chestCm' | 'waistCm' | 'hipCm'>,
+  category: GarmentSpec['category'],
+): SizeCode {
+  let bestSize: SizeCode = 'M';
+  let bestDist = Number.POSITIVE_INFINITY;
+
+  for (const sz of SIZE_ORDER) {
+    const ref = EN13402_UNISEX_BODY_CHART[sz];
+    const dist =
+      category === 'trouser'
+        ? Math.abs(profile.hipCm - ref.hipCm) * 0.55 + Math.abs(profile.waistCm - ref.waistCm) * 0.45
+        : category === 'dress'
+          ? Math.abs(profile.chestCm - ref.chestCm) * 0.4 +
+            Math.abs(profile.waistCm - ref.waistCm) * 0.25 +
+            Math.abs(profile.hipCm - ref.hipCm) * 0.35
+          : Math.abs(profile.chestCm - ref.chestCm) * 0.72 + Math.abs(profile.waistCm - ref.waistCm) * 0.28;
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestSize = sz;
+    }
+  }
+  return bestSize;
+}
 
 export function computeCrossBrandMatrix(
   garment: GarmentSpec,

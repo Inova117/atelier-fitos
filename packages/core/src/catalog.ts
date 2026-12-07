@@ -106,7 +106,7 @@ export const EDITORIAL_CATALOG: GarmentSpec[] = [
     },
     adaptiveHighlights: [
       'Concealed neodymium magnetic placket for one-handed dressing',
-      'Seated-ergonomic shortened front hem (-4.5 cm) with extended curved back panel',
+      'Seated-ergonomic shortened curved back hem (-4.5 cm) to prevent wheelchair seat bunching',
       'Flatlock interior seams & tagless neckline (94/100 sensory softness)',
     ],
     editorialNote: 'Engineered from the ground up with occupational therapists and wheelchair designers: museum-grade tailoring that moves effortlessly standing or seated.',
