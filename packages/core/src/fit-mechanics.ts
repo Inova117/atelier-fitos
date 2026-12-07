@@ -276,7 +276,7 @@ export function scoreZones(zones: ZoneFitAnalysis[], category: GarmentSpec['cate
     } else if (z.status === 'snug_stretch') {
       zScore = Math.max(58, 88 - Math.abs(z.easeDeltaCm - minE) * 4.2);
     } else if (z.status === 'oversized_excess') {
-      zScore = Math.max(52, 86 - Math.abs(z.easeDeltaCm - maxE) * 2.8);
+      zScore = Math.max(40, 82 - Math.abs(z.easeDeltaCm - maxE) * 4.2);
     } else {
       zScore = Math.max(88, 100 - (Math.abs(z.easeDeltaCm - midE) / halfSpan) * 8);
     }

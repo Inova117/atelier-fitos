@@ -71,8 +71,8 @@ export const EDITORIAL_CATALOG: GarmentSpec[] = [
     adaptiveHighlights: ['Action-pleat back yoke for +1.8 cm forward shoulder mobility', 'Bemberg cupro satin lining for zero-friction layering'],
     editorialNote: 'Single-breasted architectural column blazer drafted with high-armhole mobility and hand-basted horsehair canvas chest structure.',
     grading: buildGrading(
-      { shoulderCm: 43.5, chestCm: 104, waistCm: 94, hipCm: 106, sleeveCm: 62.5, lengthCm: 75 },
-      { shoulder: 1.5, chest: 5.5, waist: 5.5, hip: 5.5, sleeve: 1.0, length: 1.4 },
+      { shoulderCm: 43.5, chestCm: 104, waistCm: 86.0, hipCm: 105, sleeveCm: 62.5, lengthCm: 75 },
+      { shoulder: 1.5, chest: 5.5, waist: 5.8, hip: 5.5, sleeve: 1.0, length: 1.4 },
     ),
     garmentImageUrl: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85',
     croquisType: 'blazer',

@@ -164,11 +164,16 @@ export function appendPatternBodicePanel(params: {
       const zBio = anatomicalZOffset(sdf.tNorm, sinT, 0.018);
       const isPinned = iy >= heightSegs - 2;
 
-      // Tight tailored shoulder hug above t=0.68 eliminates floating shoulder/cape halo
+      // Tight tailored shoulder hug above t=0.68 eliminates floating cape halo;
+      // sculpted waist suppression + tapered hem eliminates boxy tunic flare on blazers!
       const shoulderHug = t > 0.68 ? 1 - ((t - 0.68) / 0.32) ** 0.85 : 1;
+      const waistSuppression = isOpenTailoredFront ? -0.0085 * Math.exp(-(((t - 0.39) / 0.14) ** 2)) : 0;
       const patternShaping = 0.9 + 0.1 * spanWidthFrac;
       const minClearance = skinOffsetM + 0.002;
-      const effEase = Math.max(minClearance, minClearance + Math.max(0, radialEase * patternShaping - minClearance) * shoulderHug + flare);
+      const effEase = Math.max(
+        minClearance,
+        minClearance + Math.max(0, radialEase * patternShaping - minClearance) * shoulderHug + flare + waistSuppression,
+      );
 
       const overlapZ =
         isOpenTailoredFront && isFrontPanel && t < 0.55 && Math.max(0, sinT) > 0.92
@@ -218,13 +223,14 @@ export function appendPatternBodicePanel(params: {
     const dx2D = ((pA.x - pB.x) / 100) * metricScaleX;
     const dy2D = ((pA.y - pB.y) / 100) * metricScaleY;
     const dist2D = Math.hypot(dx2D, dy2D);
-    // Keep within physically realizable curved-surface chord ratio (for V-neck/bust curvature)
+    // 2D PatternPiece.seamOutline segment rest lengths mapped onto 3D anatomical wrap
+    // (bounded [0.92, 1.08] around curved-surface chord so 2D drafting genuinely drives drape without folding artifacts)
     const dist3D = Math.hypot(
       pos[i * 3] - pos[j * 3],
       pos[i * 3 + 1] - pos[j * 3 + 1],
       pos[i * 3 + 2] - pos[j * 3 + 2],
     );
-    const rest = Math.max(dist3D * 0.99, Math.min(dist3D * 1.02, dist2D)) * rScale;
+    const rest = Math.max(dist3D * 0.92, Math.min(dist3D * 1.08, dist2D)) * rScale;
     if (rest > 1e-5) constraints.push({ i, j, restLength: rest, compliance, kind });
   };
 

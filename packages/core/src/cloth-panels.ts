@@ -194,7 +194,7 @@ export function buildMultiPanelClothMesh(params: {
       return !z || z.easeDeltaCm >= 0 ? 1.0 : Math.max(0.86, z.garmentCm / Math.max(1, z.bodyEffectiveCm));
     };
 
-    const effHemFlare = isDress ? Math.max(hemFlare, 0.068) : isOpenTailoredFront ? -0.004 : Math.min(hemFlare, 0.006);
+    const effHemFlare = isDress ? Math.max(hemFlare, 0.068) : isOpenTailoredFront ? -0.009 : Math.min(hemFlare, 0.006);
     const frontHalfCols = Math.max(8, Math.round(radialSegs * 0.25));
     const backCols = Math.max(14, Math.round(radialSegs * 0.5));
     const cfOverlapRad = isOpenTailoredFront ? 0.052 : 0.0;
