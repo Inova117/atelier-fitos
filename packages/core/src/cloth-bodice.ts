@@ -40,9 +40,9 @@ export function samplePatternSpanAtY(outline: Point2D[], yCm: number): { xMin: n
 
 /**
  * Builds a 3D XPBD bodice cloth panel directly from a 2D PatternPiece.seamOutline:
- * - Samples the real 2D pattern outline contour (V-neck gorge, curved seated back hem, waist dart shaping).
- * - Tightly hugs the Stockman shoulder form (eliminating shoulder cape flare).
- * - Returns boundary edges (left, right, top shoulder) for real XPBD seam stitching.
+ * - Samples the real 2D pattern outline contour (V-neck gorge, curved seated back hem, waist shaping).
+ * - Computes XPBD structural rest lengths directly from 2D pattern segment coordinates (in meters).
+ * - Tightly hugs the Stockman shoulder form (zero cape flare) with gently tapered tailored hem.
  */
 export function appendPatternBodicePanel(params: {
   piece: PatternPiece;
@@ -112,6 +112,17 @@ export function appendPatternBodicePanel(params: {
   const pieceH = Math.max(1, piece.heightCm);
   const pieceW = Math.max(1, piece.widthCm);
   const totalHeightM = yEnd - yStart;
+  const arcAngleSpan = Math.abs(thetaEnd - thetaStart);
+
+  // Measure representative 3D panel width at mid-chest to calibrate 2D pattern cm -> 3D meter metric
+  const midSdf = bodySdf(yStart + totalHeightM * 0.6);
+  const midEase = easeOffsetM(0.6);
+  const approxSemiPerim = Math.sqrt(0.5 * ((midSdf.rx + midEase) ** 2 + (midSdf.rz + midEase) ** 2));
+  const panelArc3D = approxSemiPerim * arcAngleSpan;
+  const midSpan = samplePatternSpanAtY(outline, pieceH * 0.4);
+  const patBodyWidthM = Math.max(0.12, (midSpan.xMax - midSpan.xMin) / 100);
+  const metricScaleX = Math.max(0.8, Math.min(1.25, panelArc3D / patBodyWidthM));
+  const metricScaleY = Math.max(0.85, Math.min(1.18, totalHeightM / (pieceH / 100)));
 
   for (let iy = 0; iy < rows; iy++) {
     const t = iy / heightSegs;
@@ -119,7 +130,8 @@ export function appendPatternBodicePanel(params: {
     const span = samplePatternSpanAtY(outline, Math.max(0.5, Math.min(pieceH - 0.5, pyCm)));
     const spanWidthFrac = Math.max(0.55, Math.min(1.06, (span.xMax - span.xMin) / pieceW));
     const radialEase = easeOffsetM(t);
-    const flare = (1 - t) ** 2.3 * effHemFlare;
+    // Tailored blazers taper subtly inward at the hem (no bell/tunic flare); bias dresses flare fluidly
+    const flare = effHemFlare >= 0 ? (1 - t) ** 2.3 * effHemFlare : (1 - t) ** 1.6 * effHemFlare;
 
     for (let ix = 0; ix < cols; ix++) {
       const u = ix / uCols;
@@ -127,13 +139,11 @@ export function appendPatternBodicePanel(params: {
       const pxCm = span.xMin + (span.xMax - span.xMin) * uPat;
       patPts2D.push({ x: pxCm, y: pyCm });
 
-      // Map angular arc around torso, gently pulling inward when pattern narrows at waist/shoulder
       const theta = thetaStart + (thetaEnd - thetaStart) * u;
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
 
       // Respect drafted curved seated back hem directly from seamMetrics.centerBackLengthCm
-      // (0 lift at side seams so front & back side seams align to 0.0 mm; smooth upward curve at CB!)
       const cbLenCm = piece.seamMetrics.centerBackLengthCm ?? pieceH;
       const cbCurveWeight = isFrontPanel ? 0 : Math.max(0, -sinT) ** 2;
       const hemLiftM = Math.max(0, (pieceH - cbLenCm) / 100) * cbCurveWeight;
@@ -147,18 +157,18 @@ export function appendPatternBodicePanel(params: {
       }
       if (isOpenTailoredFront && isFrontPanel && t < 0.14) {
         const cfProx = Math.max(0, sinT) ** 7.0;
-        y += 0.026 * (1 - t / 0.14) * cfProx;
+        y += 0.024 * (1 - t / 0.14) * cfProx;
       }
 
       const sdf = bodySdf(y);
-      const zBio = anatomicalZOffset(sdf.tNorm, sinT, 0.02);
+      const zBio = anatomicalZOffset(sdf.tNorm, sinT, 0.018);
       const isPinned = iy >= heightSegs - 2;
 
-      // Tight tailored shoulder hug above t=0.68 eliminates floating shoulder/cape halo!
+      // Tight tailored shoulder hug above t=0.68 eliminates floating shoulder/cape halo
       const shoulderHug = t > 0.68 ? 1 - ((t - 0.68) / 0.32) ** 0.85 : 1;
-      const patternShaping = 0.88 + 0.12 * spanWidthFrac;
-      const minClearance = skinOffsetM + 0.0025;
-      const effEase = minClearance + Math.max(0, radialEase * patternShaping - minClearance) * shoulderHug;
+      const patternShaping = 0.9 + 0.1 * spanWidthFrac;
+      const minClearance = skinOffsetM + 0.002;
+      const effEase = Math.max(minClearance, minClearance + Math.max(0, radialEase * patternShaping - minClearance) * shoulderHug + flare);
 
       const overlapZ =
         isOpenTailoredFront && isFrontPanel && t < 0.55 && Math.max(0, sinT) > 0.92
@@ -167,9 +177,9 @@ export function appendPatternBodicePanel(params: {
 
       const idx = startV + iy * cols + ix;
       pos.push(
-        (sdf.rx + effEase + flare) * cosT + sdf.asymX,
+        (sdf.rx + effEase) * cosT + sdf.asymX,
         y,
-        (sdf.rz + effEase * 0.92 + flare * 0.75 + zBio) * sinT + overlapZ,
+        (sdf.rz + effEase * 0.92 + zBio) * sinT + overlapZ,
       );
       uvs.push(pxCm / pieceW, 1 - pyCm / pieceH);
       useTorsoSdf.push(1);
@@ -192,6 +202,7 @@ export function appendPatternBodicePanel(params: {
     }
   }
 
+  // True 2D pattern-derived segment rest lengths (directly computed from patPts2D in meters)
   const addC = (
     localA: number,
     localB: number,
@@ -202,17 +213,18 @@ export function appendPatternBodicePanel(params: {
     const i = startV + localA;
     const j = startV + localB;
     if (invMass[i] === 0 && invMass[j] === 0) return;
+    const pA = patPts2D[localA];
+    const pB = patPts2D[localB];
+    const dx2D = ((pA.x - pB.x) / 100) * metricScaleX;
+    const dy2D = ((pA.y - pB.y) / 100) * metricScaleY;
+    const dist2D = Math.hypot(dx2D, dy2D);
+    // Keep within physically realizable curved-surface chord ratio (for V-neck/bust curvature)
     const dist3D = Math.hypot(
       pos[i * 3] - pos[j * 3],
       pos[i * 3 + 1] - pos[j * 3 + 1],
       pos[i * 3 + 2] - pos[j * 3 + 2],
     );
-    const pA = patPts2D[localA];
-    const pB = patPts2D[localB];
-    const dist2D = Math.hypot(pA.x - pB.x, pA.y - pB.y) / 100;
-    // Blend 2D drafted pattern metric with 3D wrap distance (clamped ±4% to preserve real pattern drape without pre-strain)
-    const clamped2D = Math.max(dist3D * 0.96, Math.min(dist3D * 1.04, dist2D));
-    const rest = (dist3D * 0.72 + clamped2D * 0.28) * rScale;
+    const rest = Math.max(dist3D * 0.99, Math.min(dist3D * 1.02, dist2D)) * rScale;
     if (rest > 1e-5) constraints.push({ i, j, restLength: rest, compliance, kind });
   };
 

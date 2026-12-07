@@ -166,6 +166,7 @@ export function buildXpbdGarmentHandle(params: {
     blueprint: solver.blueprint,
     metrics,
     renderMode: params.renderMode,
+    albedoMap: pbr.map,
     normalMap: pbr.normalMap,
     roughnessMap: pbr.roughnessMap,
     tracker,

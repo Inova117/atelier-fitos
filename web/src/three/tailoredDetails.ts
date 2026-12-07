@@ -6,8 +6,8 @@ import type { GpuResourceTracker, StockmanMetrics } from './stockmanGeometry';
 /**
  * Builds crisp 3D haute-couture architectural tailoring details derived directly from
  * the drafted PatternBlueprint (`front-bodice.lapelContour` & `top-collar` dimensions):
- * folded notched lapels with roll-line catchlight, collar stand & fall, welt pockets,
- * sculpted horn buttons, and trouser waistband.
+ * seamlessly matched wool-twill folded notched lapels, low folded collar hugging the neck,
+ * jetted welt pockets, sculpted horn buttons, matching trouser waistband & front-pleat folds.
  */
 export function buildTailoredCoutureDetails(params: {
   garment: GarmentSpec;
@@ -15,11 +15,12 @@ export function buildTailoredCoutureDetails(params: {
   blueprint: PatternBlueprint;
   metrics: StockmanMetrics;
   renderMode: ViewportRenderMode;
+  albedoMap: THREE.Texture;
   normalMap: THREE.Texture;
   roughnessMap: THREE.Texture;
   tracker: GpuResourceTracker;
 }): { group: THREE.Group; materials: THREE.MeshPhysicalMaterial[] } {
-  const { garment, simulation, blueprint, metrics, renderMode, normalMap, roughnessMap, tracker } = params;
+  const { garment, simulation, blueprint, metrics, renderMode, albedoMap, normalMap, roughnessMap, tracker } = params;
   const { formBottomY, torsoH, chestAxes, waistAxes, hipAxes, brassMat } = metrics;
 
   const group = new THREE.Group();
@@ -38,45 +39,44 @@ export function buildTailoredCoutureDetails(params: {
   const zoneMap = new Map(simulation?.zones.map((z) => [z.zone, z]) ?? []);
   const easeM = (z: 'chest' | 'waist' | 'hip') => {
     const e = zoneMap.get(z)?.easeDeltaCm ?? 5;
-    return Math.max(0.008, Math.min(0.026, 0.01 + Math.max(-1.5, e) / (Math.PI * 220)));
+    return Math.max(0.008, Math.min(0.024, 0.009 + Math.max(-1.5, e) / (Math.PI * 240)));
   };
 
-  // Slightly lifted satin-sheen wool trim color so lapels, collar fall & pocket welts pop clearly
-  const lapelColor = new THREE.Color(garment.colorHex);
-  const lum = 0.2126 * lapelColor.r + 0.7152 * lapelColor.g + 0.0722 * lapelColor.b;
-  lapelColor.offsetHSL(0, 0, lum < 0.08 ? 0.1 : 0.04);
-
+  // Match the garment's exact woven wool twill albedo & normal PBR map so lapels, collar & waistband
+  // blend seamlessly with the body cloth (no pale grey decals or mismatched waistband strips!)
   const lapelMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: lapelColor,
+      map: albedoMap,
+      color: new THREE.Color('#FFFFFF'),
       normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.68, 0.68),
       roughnessMap,
-      roughness: 0.62,
-      metalness: 0.03,
-      sheen: 0.85,
-      sheenRoughness: 0.42,
-      sheenColor: new THREE.Color('#DDD8CE'),
+      roughness: 0.78,
+      metalness: 0.02,
+      sheen: 0.82,
+      sheenRoughness: 0.48,
+      sheenColor: new THREE.Color(garment.colorHex).lerp(new THREE.Color('#DDD8CE'), 0.36),
       side: THREE.DoubleSide,
       wireframe: renderMode === 'wireframe',
     }),
   );
 
+  // Subtle tonal pick-stitching & welt trim (quiet dark sheen, never bright grey stickers)
   const pipingMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(garment.colorHex).lerp(new THREE.Color('#B5AEA1'), 0.24),
-      roughness: 0.5,
-      metalness: 0.08,
-      sheen: 0.7,
+      color: new THREE.Color(garment.colorHex).lerp(new THREE.Color('#706C64'), 0.22),
+      roughness: 0.62,
+      metalness: 0.05,
+      sheen: 0.6,
       wireframe: renderMode === 'wireframe',
     }),
   );
 
   const hornMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#42362B',
+      color: '#3B3026',
       roughness: 0.24,
-      metalness: 0.2,
+      metalness: 0.18,
       clearcoat: 0.65,
       clearcoatRoughness: 0.2,
       wireframe: renderMode === 'wireframe',
@@ -88,140 +88,155 @@ export function buildTailoredCoutureDetails(params: {
     garment.croquisType === 'blazer' || garment.croquisType === 'coat' || garment.croquisType === 'trench';
 
   if (isTrouser) {
-    // Sculpted high-waistband + subtle horn closure + double front pleat crease ridges
+    // Seamlessly matched wool gabardine waistband + horn button + 4 subtle vertical front-pleat folds!
     const waistY = formBottomY + torsoH * 0.5;
-    const wbRx = waistAxes.rx + easeM('waist') + 0.005;
-    const wbRz = waistAxes.rz + easeM('waist') + 0.005;
+    const wbRx = waistAxes.rx + easeM('waist') + 0.004;
+    const wbRz = waistAxes.rz + easeM('waist') + 0.004;
     const waistband = new THREE.Mesh(
       trackGeom(new THREE.CylinderGeometry(wbRx, wbRx * 1.01, 0.044, 48, 1, true)),
       lapelMat,
     );
     waistband.scale.set(1, 1, wbRz / Math.max(0.05, wbRx));
-    waistband.position.y = waistY - 0.015;
+    waistband.position.y = waistY - 0.014;
     waistband.castShadow = true;
     group.add(waistband);
 
-    // Waistband top edge piping & sculpted horn button
     const wbRim = new THREE.Mesh(
-      trackGeom(new THREE.TorusGeometry(wbRx, 0.0032, 10, 48)),
+      trackGeom(new THREE.TorusGeometry(wbRx, 0.0024, 10, 48)),
       pipingMat,
     );
     wbRim.rotation.x = Math.PI / 2;
     wbRim.scale.set(1, wbRz / Math.max(0.05, wbRx), 1);
-    wbRim.position.y = waistY + 0.007;
+    wbRim.position.y = waistY + 0.008;
     group.add(wbRim);
 
-    const wbBtn = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.004, 20)), hornMat);
+    const wbBtn = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.0038, 20)), hornMat);
     wbBtn.rotation.x = Math.PI / 2;
-    wbBtn.position.set(0.012, waistY - 0.012, wbRz + 0.006);
+    wbBtn.position.set(0.012, waistY - 0.012, wbRz + 0.005);
     group.add(wbBtn);
+
+    // Sculpt 2 subtle double front-pleat fold creases per leg descending cleanly from the waistband
+    for (const side of [-1, 1]) {
+      for (const offsetFrac of [0.34, 0.56]) {
+        const pleatCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * wbRx * offsetFrac, waistY - 0.036, wbRz * 0.94),
+          new THREE.Vector3(side * hipAxes.rx * (offsetFrac + 0.04), waistY - 0.14, (hipAxes.rz + easeM('hip')) * 0.96),
+          new THREE.Vector3(side * hipAxes.rx * (offsetFrac + 0.06), waistY - 0.24, (hipAxes.rz + easeM('hip')) * 0.88),
+        ]);
+        const pleatMesh = new THREE.Mesh(
+          trackGeom(new THREE.TubeGeometry(pleatCurve, 16, 0.0032, 8, false)),
+          lapelMat,
+        );
+        pleatMesh.castShadow = true;
+        group.add(pleatMesh);
+      }
+    }
 
     return { group, materials: detailMats };
   }
 
   const shoulderY = formBottomY + torsoH * 0.87;
-  const chestZ = chestAxes.rz + easeM('chest') + 0.025;
-  const waistZ = waistAxes.rz + easeM('waist') + 0.018;
-  const hipZ = hipAxes.rz + easeM('hip') + 0.016;
+  const chestZ = chestAxes.rz + easeM('chest') + 0.022;
+  const waistZ = waistAxes.rz + easeM('waist') + 0.016;
+  const hipZ = hipAxes.rz + easeM('hip') + 0.014;
   const waistY = formBottomY + torsoH * 0.45;
 
   if (isTailoredLapel) {
-    // 1. Structured 3D Collar Stand & Folded Fall sized directly from drafted top-collar piece
+    // 1. Low Folded Collar Stand & Softly Rolled Collar Fall hugging the neck & shoulders (NO tall funnel!)
     const collarPiece = blueprint.pieces.find((p) => p.id === 'top-collar');
-    const collarFallH = collarPiece ? Math.max(0.036, Math.min(0.054, (collarPiece.heightCm - 3.0) / 100)) : 0.044;
-    const neckR = collarPiece ? Math.max(0.066, Math.min(0.084, (collarPiece.widthCm / 100) / 2.9)) : 0.072;
+    const neckR = collarPiece ? Math.max(0.062, Math.min(0.078, (collarPiece.widthCm / 100) / 3.05)) : 0.068;
+
     const collarStand = new THREE.Mesh(
-      trackGeom(new THREE.CylinderGeometry(neckR * 1.04, neckR * 1.18, 0.032, 40, 1, true, -Math.PI * 0.72, Math.PI * 1.44)),
+      trackGeom(new THREE.CylinderGeometry(neckR * 1.0, neckR * 1.12, 0.02, 40, 1, true, -Math.PI * 0.68, Math.PI * 1.36)),
       lapelMat,
     );
     collarStand.rotation.y = Math.PI;
-    collarStand.position.set(0, shoulderY + 0.034, -0.004);
+    collarStand.position.set(0, shoulderY + 0.02, -0.004);
     collarStand.castShadow = true;
     group.add(collarStand);
 
     const collarFall = new THREE.Mesh(
-      trackGeom(new THREE.CylinderGeometry(neckR * 1.08, neckR * 1.36, collarFallH, 40, 1, true, -Math.PI * 0.7, Math.PI * 1.4)),
+      trackGeom(new THREE.CylinderGeometry(neckR * 1.04, neckR * 1.48, 0.036, 40, 1, true, -Math.PI * 0.66, Math.PI * 1.32)),
       lapelMat,
     );
     collarFall.rotation.y = Math.PI;
-    collarFall.position.set(0, shoulderY + 0.024, -0.008);
+    collarFall.position.set(0, shoulderY + 0.006, -0.007);
     collarFall.castShadow = true;
     group.add(collarFall);
 
-    // 2. Sculpted Left & Right Folded Notched Lapels derived directly from front-bodice.lapelContour!
+    // 2. Sculpted Left & Right Folded Notched Lapels derived directly from front-bodice.lapelContour
+    // rendered in matching woven wool twill PBR (blending naturally with the bodice cloth!)
     const frontPiece = blueprint.pieces.find((p) => p.id === 'front-bodice');
     const draftedLapel = frontPiece?.lapelContour;
-    const lapelHeightM = draftedLapel && draftedLapel.length >= 6
-      ? Math.max(0.16, Math.min(0.24, (draftedLapel[0].y - draftedLapel[4].y) / 100 * 0.62))
-      : 0.21;
-    const lapelWidthM = draftedLapel && draftedLapel.length >= 6
-      ? Math.max(0.056, Math.min(0.082, (draftedLapel[4].x - draftedLapel[0].x) / 100 * 0.72))
-      : 0.068;
+    const lapelHeightM =
+      draftedLapel && draftedLapel.length >= 6
+        ? Math.max(0.16, Math.min(0.23, ((draftedLapel[0].y - draftedLapel[5].y) / 100) * 0.6))
+        : 0.205;
+    const lapelWidthM = Math.max(0.054, Math.min(0.072, ((frontPiece?.seamMetrics.lapelWidthCm ?? 8.2) / 100) * 0.78));
 
     for (const side of [-1, 1]) {
       const shape = new THREE.Shape();
-      // Folded 2D lapel polygon scaled directly from the drafted front-bodice lapel dimensions
-      shape.moveTo(0.0, 0.0); // Break button point
-      shape.lineTo(side * lapelWidthM, lapelHeightM * 0.68); // Outer lapel peak
-      shape.lineTo(side * (lapelWidthM * 0.62), lapelHeightM * 0.75); // Notch inner step
-      shape.lineTo(side * (lapelWidthM * 0.85), lapelHeightM * 0.87); // Collar-gorge meeting tip
-      shape.lineTo(side * (lapelWidthM * 0.52), lapelHeightM); // Neck shoulder gorge
-      shape.lineTo(side * (lapelWidthM * 0.2), lapelHeightM * 0.56); // Inner roll line curve
+      shape.moveTo(0.0, 0.0);
+      shape.lineTo(side * lapelWidthM, lapelHeightM * 0.68);
+      shape.lineTo(side * (lapelWidthM * 0.62), lapelHeightM * 0.75);
+      shape.lineTo(side * (lapelWidthM * 0.84), lapelHeightM * 0.87);
+      shape.lineTo(side * (lapelWidthM * 0.52), lapelHeightM);
+      shape.lineTo(side * (lapelWidthM * 0.2), lapelHeightM * 0.56);
       shape.closePath();
 
       const lapelGeom = trackGeom(
         new THREE.ExtrudeGeometry(shape, {
-          depth: 0.0052,
+          depth: 0.0046,
           bevelEnabled: true,
-          bevelThickness: 0.002,
-          bevelSize: 0.0018,
+          bevelThickness: 0.0018,
+          bevelSize: 0.0016,
           bevelSegments: 2,
         }),
       );
       const lapelMesh = new THREE.Mesh(lapelGeom, lapelMat);
-      lapelMesh.position.set(side * 0.004, waistY + 0.055, chestZ - 0.014);
-      lapelMesh.rotation.y = side * 0.34;
+      lapelMesh.position.set(side * 0.004, waistY + 0.055, chestZ - 0.016);
+      lapelMesh.rotation.y = side * 0.36;
       lapelMesh.rotation.x = -0.14;
       lapelMesh.castShadow = true;
       group.add(lapelMesh);
 
-      // Subtle pick-stitched lapel edge highlight following the exact notched profile
+      // Quiet tonal pick-stitched lapel edge highlight
       const edgeCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.005, waistY + 0.056, chestZ - 0.006),
-        new THREE.Vector3(side * (lapelWidthM * 0.96), waistY + 0.056 + lapelHeightM * 0.66, chestZ - 0.024),
-        new THREE.Vector3(side * (lapelWidthM * 0.64), waistY + 0.056 + lapelHeightM * 0.73, chestZ - 0.022),
-        new THREE.Vector3(side * (lapelWidthM * 0.84), waistY + 0.056 + lapelHeightM * 0.85, chestZ - 0.03),
+        new THREE.Vector3(side * 0.005, waistY + 0.056, chestZ - 0.009),
+        new THREE.Vector3(side * (lapelWidthM * 0.95), waistY + 0.056 + lapelHeightM * 0.66, chestZ - 0.026),
+        new THREE.Vector3(side * (lapelWidthM * 0.63), waistY + 0.056 + lapelHeightM * 0.73, chestZ - 0.024),
+        new THREE.Vector3(side * (lapelWidthM * 0.82), waistY + 0.056 + lapelHeightM * 0.85, chestZ - 0.031),
       ]);
       const edgeLine = new THREE.Mesh(
-        trackGeom(new THREE.TubeGeometry(edgeCurve, 24, 0.002, 8, false)),
+        trackGeom(new THREE.TubeGeometry(edgeCurve, 24, 0.0016, 8, false)),
         pipingMat,
       );
       group.add(edgeLine);
     }
 
-    // 3. Tailored Center-Front Button Overlap Line + 2 Sculpted Horn Buttons with Brass Rim
+    // 3. Sculpted Horn Buttons with subtle Brass Rim
     for (const dy of [0.052, -0.025]) {
-      const btn = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.0105, 0.0105, 0.005, 24)), hornMat);
+      const btn = new THREE.Mesh(trackGeom(new THREE.CylinderGeometry(0.01, 0.01, 0.0048, 24)), hornMat);
       btn.rotation.x = Math.PI / 2;
-      btn.position.set(0.006, waistY + dy, waistZ + 0.007);
+      btn.position.set(0.006, waistY + dy, waistZ + 0.006);
       btn.castShadow = true;
       group.add(btn);
 
-      const rim = new THREE.Mesh(trackGeom(new THREE.TorusGeometry(0.0108, 0.0014, 8, 24)), brassMat);
-      rim.position.set(0.006, waistY + dy, waistZ + 0.0095);
+      const rim = new THREE.Mesh(trackGeom(new THREE.TorusGeometry(0.0103, 0.0012, 8, 24)), brassMat);
+      rim.position.set(0.006, waistY + dy, waistZ + 0.0085);
       group.add(rim);
     }
 
-    // 4. Jetted Hip Welt Pockets (Left & Right) + Left Chest Barchetta Welt Pocket
+    // 4. Jetted Hip Welt Pockets + Left Chest Barchetta Welt Pocket
     for (const side of [-1, 1]) {
-      const welt = new THREE.Mesh(trackGeom(new THREE.BoxGeometry(0.088, 0.012, 0.006)), pipingMat);
-      welt.position.set(side * 0.085, waistY - 0.088, hipZ * 0.88);
+      const welt = new THREE.Mesh(trackGeom(new THREE.BoxGeometry(0.086, 0.011, 0.005)), pipingMat);
+      welt.position.set(side * 0.084, waistY - 0.088, hipZ * 0.88);
       welt.rotation.y = side * 0.42;
       welt.rotation.z = side * -0.05;
       group.add(welt);
     }
-    const chestWelt = new THREE.Mesh(trackGeom(new THREE.BoxGeometry(0.064, 0.009, 0.005)), pipingMat);
-    chestWelt.position.set(0.082, waistY + 0.145, chestZ * 0.84);
+    const chestWelt = new THREE.Mesh(trackGeom(new THREE.BoxGeometry(0.062, 0.0085, 0.0045)), pipingMat);
+    chestWelt.position.set(0.08, waistY + 0.142, chestZ * 0.84);
     chestWelt.rotation.y = 0.44;
     chestWelt.rotation.z = 0.08;
     group.add(chestWelt);

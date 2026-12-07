@@ -167,8 +167,8 @@ export function appendTaperedTubePanel(params: {
     const cx = ax + dirX * s;
     const cy = ay + dirY * s;
     const cz = az + dirZ * s;
-    // Rounded tailored cap tuck on row 0 so sleeve/leg joins smoothly into armscye/hip seam
-    const capTaper = il === 0 ? 0.82 : il === 1 ? 0.96 : 1.0;
+    // Flush tailored sleeve cap ring on row 0 so armscye join closes completely with zero daylight sliver
+    const capTaper = il === 0 ? 1.02 : 1.0;
     const r = (radiusA + (radiusB - radiusA) * s) * capTaper;
 
     for (let ir = 0; ir < radialSegs; ir++) {
@@ -261,4 +261,46 @@ export function stitchSeamRingToHost(params: {
     }
   }
   return added;
+}
+
+/**
+ * Bridson / Macklin post-collision inextensible yarn strain-limiting pass (prevents non-physical overstretch).
+ */
+export function applyPostCollisionStrainLimit(
+  positions: Float32Array,
+  invMass: Float32Array,
+  constraints: XpbdConstraint[],
+  maxStretchFactor = 1.028,
+): void {
+  for (let cIdx = 0; cIdx < constraints.length; cIdx++) {
+    const c = constraints[cIdx];
+    if (c.kind !== 'weft' && c.kind !== 'warp') continue;
+    const w1 = invMass[c.i];
+    const w2 = invMass[c.j];
+    const wSum = w1 + w2;
+    if (wSum === 0) continue;
+
+    const i3 = c.i * 3;
+    const j3 = c.j * 3;
+    const dx = positions[i3] - positions[j3];
+    const dy = positions[i3 + 1] - positions[j3 + 1];
+    const dz = positions[i3 + 2] - positions[j3 + 2];
+    const len = Math.hypot(dx, dy, dz);
+    const maxLen = c.restLength * maxStretchFactor;
+    if (len > maxLen && len > 1e-6) {
+      const excess = (len - maxLen) / len;
+      if (w1 > 0) {
+        const f1 = (w1 / wSum) * excess;
+        positions[i3] -= dx * f1;
+        positions[i3 + 1] -= dy * f1;
+        positions[i3 + 2] -= dz * f1;
+      }
+      if (w2 > 0) {
+        const f2 = (w2 / wSum) * excess;
+        positions[j3] += dx * f2;
+        positions[j3 + 1] += dy * f2;
+        positions[j3 + 2] += dz * f2;
+      }
+    }
+  }
 }

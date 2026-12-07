@@ -14,6 +14,7 @@ import type { AnthropometricProfile, FitSimulationResult, GarmentSpec } from './
 
 export {
   anatomicalZOffset,
+  applyPostCollisionStrainLimit,
   resolveCapsuleCollision,
   type BodySdfSample,
   type BodySdfSampler,
@@ -128,17 +129,17 @@ export function buildMultiPanelClothMesh(params: {
   const warpStretch = Math.max(0.6, garment.fabric.warpStretchPct);
   const massScale = baseInvMass * 1e-6;
   const comp: ClothComplianceSet = {
-    weft: massScale * 0.004 * (weftStretch / 2.5) ** 1.35,
-    warp: massScale * 0.002 * (warpStretch / 2.0) ** 1.25,
+    weft: massScale * 0.00045 * (weftStretch / 2.5) ** 1.3,
+    warp: massScale * 0.00025 * (warpStretch / 2.0) ** 1.2,
     shear:
       massScale *
       (garment.fabric.construction === 'bias-cut'
-        ? 0.95
+        ? 0.85
         : garment.fabric.construction === 'knit'
-          ? 0.45
-          : 0.085),
+          ? 0.42
+          : 0.055),
     bend: (massScale * 1.4) / Math.max(0.25, garment.fabric.drapeCoefficient * (garment.fabric.gsm / 220)),
-    seam: massScale * 0.001,
+    seam: massScale * 0.0008,
   };
 
   const pos: number[] = [];
@@ -193,7 +194,7 @@ export function buildMultiPanelClothMesh(params: {
       return !z || z.easeDeltaCm >= 0 ? 1.0 : Math.max(0.86, z.garmentCm / Math.max(1, z.bodyEffectiveCm));
     };
 
-    const effHemFlare = isDress ? Math.max(hemFlare, 0.068) : Math.min(hemFlare, 0.01);
+    const effHemFlare = isDress ? Math.max(hemFlare, 0.068) : isOpenTailoredFront ? -0.004 : Math.min(hemFlare, 0.006);
     const frontHalfCols = Math.max(8, Math.round(radialSegs * 0.25));
     const backCols = Math.max(14, Math.round(radialSegs * 0.5));
     const cfOverlapRad = isOpenTailoredFront ? 0.052 : 0.0;
@@ -325,9 +326,9 @@ export function buildMultiPanelClothMesh(params: {
       const armscyeHost = torsoHost.filter((idx) => pos[idx * 3 + 1] >= shoulderY - 0.14);
 
       for (const side of [-1, 1]) {
-        // Tuck sleeve head cleanly into Stockman shoulder socket so shoulders hug tightly with zero cape flare
-        const ax = side * (shoulderSdf.rx - 0.024) + shoulderSdf.asymX;
-        const ay = shoulderY - 0.004;
+        // Tuck sleeve head completely flush inside Stockman shoulder socket -> zero armhole light sliver!
+        const ax = side * (shoulderSdf.rx - 0.03) + shoulderSdf.asymX;
+        const ay = shoulderY + 0.006;
         const az = 0.002;
         const outAngle = isSeated ? 0.14 : 0.175;
         const fwdAngle = isSeated ? 0.34 : 0.04;

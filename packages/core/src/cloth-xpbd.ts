@@ -1,5 +1,6 @@
 import {
   anatomicalZOffset,
+  applyPostCollisionStrainLimit,
   buildMultiPanelClothMesh,
   resolveCapsuleCollision,
   type BodySdfSample,
@@ -207,13 +208,9 @@ export class XpbdClothSolver {
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 < minDistSq && d2 > 1e-8) {
             const d = Math.sqrt(d2);
-            const push = (minDist - d) * 0.35 / d;
-            this.positions[i3] += dx * push;
-            this.positions[i3 + 1] += dy * push;
-            this.positions[i3 + 2] += dz * push;
-            this.positions[j3] -= dx * push;
-            this.positions[j3 + 1] -= dy * push;
-            this.positions[j3 + 2] -= dz * push;
+            const push = ((minDist - d) * 0.35) / d;
+            this.positions[i3] += dx * push; this.positions[i3 + 1] += dy * push; this.positions[i3 + 2] += dz * push;
+            this.positions[j3] -= dx * push; this.positions[j3 + 1] -= dy * push; this.positions[j3 + 2] -= dz * push;
             resolved += 1;
           }
         }
@@ -269,18 +266,16 @@ export class XpbdClothSolver {
 
           const corr = dLambda / len;
           if (w1 > 0) {
-            this.positions[i3] += dx * corr * w1;
-            this.positions[i3 + 1] += dy * corr * w1;
-            this.positions[i3 + 2] += dz * corr * w1;
+            this.positions[i3] += dx * corr * w1; this.positions[i3 + 1] += dy * corr * w1; this.positions[i3 + 2] += dz * corr * w1;
           }
           if (w2 > 0) {
-            this.positions[j3] -= dx * corr * w2;
-            this.positions[j3 + 1] -= dy * corr * w2;
-            this.positions[j3 + 2] -= dz * corr * w2;
+            this.positions[j3] -= dx * corr * w2; this.positions[j3 + 1] -= dy * corr * w2; this.positions[j3 + 2] -= dz * corr * w2;
           }
         }
       }
 
+      // Collision projection against continuous torso SDF & arm/leg capsules
+      const collidedMask = new Uint8Array(this.vertexCount);
       for (let i = 0; i < this.vertexCount; i++) {
         if (this.invMass[i] === 0) continue;
         const i3 = i * 3;
@@ -315,25 +310,29 @@ export class XpbdClothSolver {
           this.positions[i3 + 1] = 0.04;
           collided = true;
         }
+        if (collided) collidedMask[i] = 1;
+      }
 
-        const friction = collided ? 0.45 : 1.0;
+      // Bridson/Macklin post-collision inextensible yarn strain-limiting pass (prevents non-physical woven overstretch)
+      applyPostCollisionStrainLimit(this.positions, this.invMass, this.constraints, 1.028);
+
+      for (let i = 0; i < this.vertexCount; i++) {
+        if (this.invMass[i] === 0) continue;
+        const i3 = i * 3;
+        const friction = collidedMask[i] === 1 ? 0.45 : 1.0;
         let vx = (this.positions[i3] - this.prevPositions[i3]) * invH * friction;
         let vy = (this.positions[i3 + 1] - this.prevPositions[i3 + 1]) * invH * friction;
         let vz = (this.positions[i3 + 2] - this.prevPositions[i3 + 2]) * invH * friction;
         const speed = Math.hypot(vx, vy, vz);
-        if (speed > 1.8) {
-          const sScale = 1.8 / speed;
-          vx *= sScale;
-          vy *= sScale;
-          vz *= sScale;
-        }
-        this.velocities[i3] = vx;
-        this.velocities[i3 + 1] = vy;
-        this.velocities[i3 + 2] = vz;
+        if (speed > 1.8) { const sScale = 1.8 / speed; vx *= sScale; vy *= sScale; vz *= sScale; }
+        this.velocities[i3] = vx; this.velocities[i3 + 1] = vy; this.velocities[i3 + 2] = vz;
       }
     }
 
     this.lastSelfCollisions = this.resolveSpatialHashSelfCollisions();
+    // Final Bridson/Macklin strain-limiting pass after self-collision so woven fabrics never exceed elastic yield
+    applyPostCollisionStrainLimit(this.positions, this.invMass, this.constraints, 1.028);
+    applyPostCollisionStrainLimit(this.positions, this.invMass, this.constraints, 1.028);
     this.stepCount += 1;
     return this.computeTelemetry();
   }

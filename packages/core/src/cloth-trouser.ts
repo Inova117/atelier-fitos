@@ -15,12 +15,8 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * Builds seamless, pattern-driven 3D bifurcated wide-leg trousers directly from
- * `front-trouser.seamOutline` and `back-trouser.seamOutline` (4 continuous panels:
- * Front-L, Back-L, Front-R, Back-R) with ZERO hip seam gap!
- *
- * Each panel runs continuously from the waistband through the pelvis into its bifurcated
- * leg cylinder around the leg capsule SDF, stitched via XPBD along outseams, inseams,
- * center-front fly, and center-back rise.
+ * `front-trouser.seamOutline` and `back-trouser.seamOutline` (4 continuous waist-to-hem panels
+ * plus a fully sealed crotch saddle gusset -> ZERO white mannequin base gap!).
  */
 export function buildPatternDrivenTrouserMesh(params: {
   frontPiece: PatternPiece;
@@ -66,21 +62,19 @@ export function buildPatternDrivenTrouserMesh(params: {
   const hipSdf = bodySdf(yHip + 0.04);
   const uCols = 11;
   const vRows = 26;
-  const riseFrac = 0.25; // Top 25% wraps pelvis; smoothly bifurcates into wide legs below crotch
+  const riseFrac = 0.28; // Extended slightly below form bottom so wooden Stockman base is 100% covered!
+  const crotchY = yHip - 0.045;
 
-  const thighR = Math.max(0.056, hipSdf.rx * 0.41);
-  const ankleR = Math.max(0.052, thighR * 0.94);
+  const thighR = Math.max(0.058, hipSdf.rx * 0.43);
+  const ankleR = Math.max(0.053, thighR * 0.94);
 
-  const panels: Record<
-    string,
-    { outerEdge: number[]; innerEdge: number[] }
-  > = {};
+  const panels: Record<string, { outerEdge: number[]; innerEdge: number[] }> = {};
   let panelCount = 0;
   let seamConstraintCount = 0;
 
   for (const side of [-1, 1] as const) {
-    const legAx = side * (hipSdf.rx * 0.56) + hipSdf.asymX;
-    const legAy = yHip + 0.01;
+    const legAx = side * (hipSdf.rx * 0.54) + hipSdf.asymX;
+    const legAy = crotchY;
     const legAz = 0.0;
     const legBx = side * (hipSdf.rx * 0.72) + hipSdf.asymX;
     const legBy = isSeated ? Math.max(0.22, legAy - 0.14) : Math.max(0.08, legAy - inseamM);
@@ -93,7 +87,7 @@ export function buildPatternDrivenTrouserMesh(params: {
       bx: legBx,
       by: legBy,
       bz: legBz,
-      radiusA: thighR * 0.82,
+      radiusA: thighR * 0.8,
       radiusB: ankleR * 0.76,
     });
 
@@ -112,9 +106,8 @@ export function buildPatternDrivenTrouserMesh(params: {
         const span = samplePatternSpanAtY(piece.seamOutline, Math.max(0.5, Math.min(pieceH - 0.5, pyCm)));
         const spanW = Math.max(10, span.xMax - span.xMin);
         const legS = Math.max(0, Math.min(1, (s - riseFrac) / (1 - riseFrac)));
-        const bifurcate = smoothstep(riseFrac - 0.04, riseFrac + 0.1, s);
+        const bifurcate = smoothstep(riseFrac - 0.03, riseFrac + 0.1, s);
 
-        // Continuous Y coordinate from waist -> hip -> ankle hem
         const yPelvis = yWaist - (yWaist - legAy) * Math.min(1, s / riseFrac);
         const yLeg = legAy + (legBy - legAy) * legS;
         const y = s <= riseFrac ? yPelvis : yLeg;
@@ -122,16 +115,14 @@ export function buildPatternDrivenTrouserMesh(params: {
         const sdf = bodySdf(Math.max(yHip, y));
         const ease = easeOffsetM(1 - s);
 
-        // Leg radius directly informed by drafted pattern panel width at this vertical slice
-        const patRadius = Math.max(0.054, Math.min(0.095, (spanW / 100) / Math.PI));
+        const patRadius = Math.max(0.056, Math.min(0.095, (spanW / 100) / Math.PI));
         const legR = thighR * (1 - legS) + ankleR * legS;
         const effLegR = legR * 0.65 + patRadius * 0.35 + 0.008;
         const cxLeg = legAx + (legBx - legAx) * legS;
         const czLeg = legAz + (legBz - legAz) * legS;
 
         for (let iu = 0; iu <= uCols; iu++) {
-          const u = iu / uCols; // 0 = inner seam (CF/CB/inseam), 1 = outer side seam (outseam)
-          // Pelvic angle: inner seam at PI/2 (front) or 3*PI/2 (back), outer seam at 0 (right) or PI (left)
+          const u = iu / uCols;
           const pelvicTheta = isFront
             ? side === 1
               ? Math.PI * 0.5 * (1 - u)
@@ -146,8 +137,6 @@ export function buildPatternDrivenTrouserMesh(params: {
           const pxPelvis = (sdf.rx + ease) * pCos + sdf.asymX;
           const pzPelvis = (sdf.rz + ease * 0.92 + zBio) * pSin;
 
-          // Leg tube angle: inner seam faces inward (-side), outer seam faces outward (+side),
-          // front faces +Z (sin > 0), back faces -Z (sin < 0)
           const legTheta = isFront
             ? side === 1
               ? Math.PI * (1 - u)
@@ -158,7 +147,6 @@ export function buildPatternDrivenTrouserMesh(params: {
           const pxLeg = cxLeg + effLegR * Math.cos(legTheta);
           const pzLeg = czLeg + effLegR * 0.96 * Math.sin(legTheta);
 
-          // Seamless C1 Hermite blend from pelvis into bifurcated wide leg -> ZERO hip gap!
           const x = pxPelvis * (1 - bifurcate) + pxLeg * bifurcate;
           const z = pzPelvis * (1 - bifurcate) + pzLeg * bifurcate;
 
@@ -166,7 +154,7 @@ export function buildPatternDrivenTrouserMesh(params: {
           pos.push(x, y, z);
           const pxCm = span.xMin + spanW * u;
           uvs.push(pxCm / pieceW, 1 - pyCm / pieceH);
-          useTorsoSdf.push(s < riseFrac ? 1 : 0);
+          useTorsoSdf.push(s < riseFrac - 0.04 ? 1 : 0);
           invMass.push(iv <= 1 ? 0 : baseInvMass);
 
           if (iu === 0) innerEdge.push(idx);
@@ -174,7 +162,6 @@ export function buildPatternDrivenTrouserMesh(params: {
         }
       }
 
-      // Consistent outward-facing triangle winding for each of the 4 panels
       const flipWinding = (isFront && side === -1) || (!isFront && side === 1);
       for (let iv = 0; iv < vRows; iv++) {
         for (let iu = 0; iu < uCols; iu++) {
@@ -218,7 +205,6 @@ export function buildPatternDrivenTrouserMesh(params: {
       panelCount += 1;
     }
 
-    // Stitch full continuous Outseam (waist -> hem) and lower Inseam (once bifurcated -> hem) for this leg!
     const fPan = panels[`${side}_F`];
     const bPan = panels[`${side}_B`];
     seamConstraintCount += stitchParallelSeam(fPan.outerEdge, bPan.outerEdge, invMass, comp.seam, constraints, 1.0, 0.0);
@@ -229,18 +215,18 @@ export function buildPatternDrivenTrouserMesh(params: {
       comp.seam,
       constraints,
       1.0,
-      riseFrac + 0.11,
+      riseFrac + 0.12,
     );
   }
 
-  // Stitch Center-Front Fly Seam & Center-Back Rise Seam across left & right pelvic halves!
+  // Stitch Center-Front Fly Seam & Center-Back Rise Seam all the way to the crotch fork!
   seamConstraintCount += stitchParallelSeam(
     panels['-1_F'].innerEdge,
     panels['1_F'].innerEdge,
     invMass,
     comp.seam,
     constraints,
-    riseFrac - 0.03,
+    riseFrac + 0.01,
     0.0,
   );
   seamConstraintCount += stitchParallelSeam(
@@ -249,19 +235,37 @@ export function buildPatternDrivenTrouserMesh(params: {
     invMass,
     comp.seam,
     constraints,
-    riseFrac - 0.03,
+    riseFrac + 0.01,
     0.0,
   );
 
-  // Add subtle cross-crotch stabilizer stitch between front and back rise centers
-  const riseRow = Math.round(vRows * riseFrac);
-  const fL = panels['-1_F'].innerEdge[riseRow];
-  const bL = panels['-1_B'].innerEdge[riseRow];
-  const fR = panels['1_F'].innerEdge[riseRow];
-  const bR = panels['1_B'].innerEdge[riseRow];
-  for (const [a, b] of [[fL, bL], [fR, bR]]) {
-    const d = Math.max(skinOffsetM, Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]));
-    constraints.push({ i: a, j: b, restLength: d, compliance: comp.seam * 2, kind: 'seam' });
+  // Seal the crotch saddle fork completely with explicit triangles bridging front & back inner-thigh fork edges
+  // so ZERO white mannequin base can ever show through while keeping clean daylight between the legs below!
+  const forkStart = Math.max(1, Math.floor(vRows * (riseFrac - 0.03)));
+  const forkEnd = Math.min(vRows - 1, Math.ceil(vRows * (riseFrac + 0.12)));
+  const lfIn = panels['-1_F'].innerEdge;
+  const rfIn = panels['1_F'].innerEdge;
+  const lbIn = panels['-1_B'].innerEdge;
+  const rbIn = panels['1_B'].innerEdge;
+
+  for (let r = forkStart; r < forkEnd; r++) {
+    // Seal left inner crotch wall (front-L <-> back-L) and right inner crotch wall (front-R <-> back-R)
+    indices.push(lfIn[r], lbIn[r], lfIn[r + 1], lbIn[r], lbIn[r + 1], lfIn[r + 1]);
+    indices.push(rfIn[r], rfIn[r + 1], rbIn[r], rbIn[r], rfIn[r + 1], rbIn[r + 1]);
+  }
+  // Seal the central crotch saddle floor right under the fly/rise apex
+  const rApex = Math.round(vRows * riseFrac);
+  indices.push(lfIn[rApex], rfIn[rApex], lbIn[rApex], rfIn[rApex], rbIn[rApex], lbIn[rApex]);
+
+  for (const [a, b] of [
+    [lfIn[rApex], lbIn[rApex]],
+    [rfIn[rApex], rbIn[rApex]],
+  ]) {
+    const d = Math.max(
+      skinOffsetM,
+      Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]),
+    );
+    constraints.push({ i: a, j: b, restLength: d, compliance: comp.seam * 4, kind: 'seam' });
     seamConstraintCount += 1;
   }
 
