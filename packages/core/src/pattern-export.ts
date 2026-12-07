@@ -96,11 +96,12 @@ export function exportPatternToSvgMm(bp: PatternBlueprint): string {
 }
 
 /**
- * Export industry-standard AAMA / ASTM D6673 AutoCAD R12 ASCII DXF (AC1009, $INSUNITS=4 mm):
+ * Export strict AutoCAD R12 (AC1009) AAMA / ASTM D6673 ASCII DXF (millimeters, pure 7-bit ASCII):
+ * - No R2000+ $INSUNITS header variable (strict R12 compliance; units declared in 999 comment & Layer 15).
  * - True AAMA per-piece BLOCK definitions inside SECTION BLOCKS + INSERT placement inside SECTION ENTITIES.
  * - Layer 1  : Piece Cut Boundary (15 mm seam allowance)
  * - Layer 4  : Balance Notches (slit LINE entities)
- * - Layer 7  : Grainline (warp / 45° bias)
+ * - Layer 7  : Grainline (warp / 45 deg bias)
  * - Layer 8  : Internal Lines, Pleats & Darts
  * - Layer 13 : Drill / Turn Points (POINT entities)
  * - Layer 14 : Net Sew / Seam Line
@@ -108,16 +109,21 @@ export function exportPatternToSvgMm(bp: PatternBlueprint): string {
  */
 export function exportPatternToDxfR12(bp: PatternBlueprint): string {
   const lines: string[] = [];
+  const toAscii = (v: string | number): string =>
+    String(v)
+      .replace(/·/g, '-')
+      .replace(/°/g, ' DEG')
+      .replace(/×/g, 'x')
+      .replace(/[^\x20-\x7E]/g, '');
   const push = (code: number, value: string | number) => {
-    lines.push(String(code), String(value));
+    lines.push(String(code), toAscii(value));
   };
 
+  push(999, 'ATELIER FITOS AAMA/ASTM D6673 AutoCAD R12 DXF - UNITS: MILLIMETERS');
   push(0, 'SECTION');
   push(2, 'HEADER');
   push(9, '$ACADVER');
   push(1, 'AC1009');
-  push(9, '$INSUNITS');
-  push(70, 4);
   push(0, 'ENDSEC');
 
   const aamaLayers: Array<[string, number]> = [

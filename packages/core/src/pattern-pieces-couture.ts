@@ -1,5 +1,6 @@
 import {
   offsetClosedPolyline,
+  polylineLengthCm,
   sampleCubicBezier,
   type PatternNotch,
   type PatternPiece,
@@ -15,48 +16,36 @@ export function makeNotch(x: number, y: number, ix: number, iy: number, label: s
 }
 
 /**
- * Tailored Front Facing drafted directly from the front bodice CF/lapel/gorge/shoulder contour.
+ * Tailored Front Facing tracing the EXACT drafted front bodice outer lapel, notch, gorge & neckline.
  */
 export function buildFrontFacingPiece(params: {
+  frontEdgeForFacing: Point2D[];
+  pNeckSh: Point2D;
+  pBreak: Point2D;
+  pRollTop: Point2D;
+  cfLineX: number;
   neckDrop: number;
-  neckW: number;
   waistY: number;
   hemY: number;
-  cfX: number;
   seamAllowanceCm: number;
 }): PatternPiece {
-  const { neckDrop, neckW, waistY, hemY, cfX, seamAllowanceCm } = params;
-  const shInnerX = cfX + neckW + 4.8;
-  const hemInnerX = cfX + 7.2;
-  const pNeckSh: Point2D = { x: cfX + neckW, y: 0 };
-
-  const frontEdge: Point2D[] = [
-    { x: 0, y: waistY - 5.5 },
-    { x: 0.35, y: neckDrop + 4.8 },
-    { x: cfX + 1.8, y: neckDrop + 2.6 },
-    { x: cfX + 0.3, y: neckDrop + 0.8 },
-    ...sampleCubicBezier(
-      { x: cfX + 0.3, y: neckDrop + 0.8 },
-      { x: cfX + neckW * 0.58, y: neckDrop * 0.95 },
-      { x: cfX + neckW, y: neckDrop * 0.5 },
-      pNeckSh,
-      8,
-    ),
-  ];
+  const { frontEdgeForFacing, pNeckSh, pBreak, pRollTop, cfLineX, neckDrop, waistY, hemY, seamAllowanceCm } = params;
+  const shInnerX = Number((pNeckSh.x + 5.0).toFixed(2));
+  const hemInnerX = Number((cfLineX + 7.0).toFixed(2));
 
   const innerEdge = sampleCubicBezier(
-    { x: shInnerX, y: 0.6 },
-    { x: shInnerX - 0.8, y: waistY * 0.55 },
+    { x: shInnerX, y: 0.7 },
+    { x: shInnerX - 0.6, y: waistY * 0.55 },
     { x: hemInnerX + 0.5, y: (waistY + hemY) * 0.5 },
     { x: hemInnerX, y: hemY },
     10,
   );
 
+  // frontEdgeForFacing goes bottom-CF -> break -> lapel peak -> notch -> gorge -> neckline -> pNeckSh
   const outline: Point2D[] = [
-    ...frontEdge,
-    { x: shInnerX, y: 0.6 },
+    ...frontEdgeForFacing,
+    { x: shInnerX, y: 0.7 },
     ...innerEdge,
-    { x: 0, y: hemY },
   ];
 
   return {
@@ -68,26 +57,21 @@ export function buildFrontFacingPiece(params: {
     seamAllowanceCm,
     grainAngleDeg: 0,
     grainline: [
-      { x: cfX + 2.8, y: neckDrop + 8 },
-      { x: cfX + 2.8, y: hemY - 10 },
+      { x: cfLineX + 2.4, y: neckDrop + 8 },
+      { x: cfLineX + 2.4, y: hemY - 10 },
     ],
     seamOutline: outline,
     cutOutline: offsetClosedPolyline(outline, seamAllowanceCm),
     darts: [],
-    internalLines: [
-      [
-        { x: cfX + neckW - 1.5, y: 0.8 },
-        { x: cfX, y: waistY - 5.5 },
-      ],
-    ],
-    drillPoints: [{ x: cfX, y: waistY - 5.5 }],
+    internalLines: [[pRollTop, pBreak]],
+    drillPoints: [{ x: cfLineX, y: pBreak.y }],
     notches: [
       makeNotch(pNeckSh.x, pNeckSh.y, 0, 0.7, 'FACING_SHOULDER'),
-      makeNotch(0, waistY - 5.5, 0.7, 0, 'LAPEL_BREAK'),
+      makeNotch(pBreak.x, pBreak.y, 0.7, 0, 'FACING_LAPEL_BREAK'),
     ],
     callouts: [
-      { label: `SH ${(shInnerX - cfX - neckW).toFixed(1)}cm`, x: cfX + 2.2, y: neckDrop + 5 },
-      { label: `LEN ${hemY.toFixed(1)}cm`, x: cfX + 1.4, y: hemY - 3.5 },
+      { label: `SH ${(shInnerX - pNeckSh.x).toFixed(1)}cm`, x: cfLineX + 2.0, y: neckDrop + 6 },
+      { label: `LEN ${hemY.toFixed(1)}cm`, x: cfLineX + 1.4, y: hemY - 3.5 },
     ],
     seamMetrics: {},
     offsetX: 0,
@@ -96,42 +80,66 @@ export function buildFrontFacingPiece(params: {
 }
 
 /**
- * Tailored Top Collar (straight grain, +0.3 cm turn-of-cloth) and separate Under Collar (45° true bias).
+ * Tailored Top Collar (straight grain) and separate Under Collar (45 deg true bias)
+ * whose neck-attachment edge is drafted directly from the measured Front + Back neckline arc (< 0.1 cm match!).
  */
-export function buildCollarPieces(halfNeckArcCm: number, seamAllowanceCm: number): PatternPiece[] {
-  const collarW = Number(Math.max(18.5, halfNeckArcCm).toFixed(1));
+export function buildCollarPieces(measuredHalfNeckArcCm: number, seamAllowanceCm: number): PatternPiece[] {
+  // Solve horizontal span xSpan so the curved collar neck edge matches measuredHalfNeckArcCm to < 0.05 cm
+  const curveDrop = 1.1;
+  const collarNeckLen = (span: number) =>
+    polylineLengthCm([
+      { x: 0, y: curveDrop },
+      { x: span * 0.5, y: curveDrop * 0.35 },
+      { x: span, y: 0 },
+    ]);
+  let span = measuredHalfNeckArcCm;
+  for (let i = 0; i < 6; i++) {
+    const err = measuredHalfNeckArcCm - collarNeckLen(span);
+    span += err * 0.95;
+  }
+  const collarW = Number(span.toFixed(2));
   const topH = 7.6; // 3.0 cm stand + 4.6 cm fall (with turn-of-cloth)
-  const underH = 7.3; // -0.3 cm roll allowance so seam rolls underneath cleanly
+  const underH = 7.3; // -0.3 cm roll allowance
+
+  const topNeckPts: Point2D[] = [
+    { x: 0, y: curveDrop },
+    { x: Number((collarW * 0.5).toFixed(2)), y: Number((curveDrop * 0.35).toFixed(2)) },
+    { x: collarW, y: 0 },
+  ];
+  const topNeckArcCm = polylineLengthCm(topNeckPts);
 
   const topOutline: Point2D[] = [
-    { x: 0, y: 1.2 },
-    { x: collarW * 0.5, y: 0.4 },
-    { x: collarW, y: 0 },
-    { x: collarW + 1.5, y: topH },
-    { x: collarW * 0.5, y: topH - 0.5 },
-    { x: 0, y: topH - 0.8 },
+    ...topNeckPts,
+    { x: Number((collarW + 1.4).toFixed(2)), y: topH },
+    { x: Number((collarW * 0.5).toFixed(2)), y: Number((topH - 0.5).toFixed(2)) },
+    { x: 0, y: Number((topH - 0.8).toFixed(2)) },
   ];
 
+  const underNeckPts: Point2D[] = [
+    { x: 0, y: curveDrop },
+    { x: Number((collarW * 0.5).toFixed(2)), y: Number((curveDrop * 0.35).toFixed(2)) },
+    { x: collarW, y: 0 },
+  ];
+  const underNeckArcCm = polylineLengthCm(underNeckPts);
+
   const underOutline: Point2D[] = [
-    { x: 0, y: 1.1 },
-    { x: collarW * 0.5, y: 0.35 },
-    { x: collarW - 0.3, y: 0 },
-    { x: collarW + 1.0, y: underH },
-    { x: collarW * 0.5, y: underH - 0.45 },
-    { x: 0, y: underH - 0.7 },
+    ...underNeckPts,
+    { x: Number((collarW + 1.0).toFixed(2)), y: underH },
+    { x: Number((collarW * 0.5).toFixed(2)), y: Number((underH - 0.45).toFixed(2)) },
+    { x: 0, y: Number((underH - 0.7).toFixed(2)) },
   ];
 
   const topCollar: PatternPiece = {
     id: 'top-collar',
     title: 'TOP COLLAR',
     cutQuantity: 'CUT 1 ON FOLD',
-    widthCm: Number((collarW + 1.5).toFixed(1)),
+    widthCm: Number((collarW + 1.4).toFixed(1)),
     heightCm: topH,
     seamAllowanceCm,
     grainAngleDeg: 0,
     grainline: [
       { x: 2.0, y: topH * 0.5 },
-      { x: collarW - 2.0, y: topH * 0.5 },
+      { x: Math.max(4, collarW - 2.0), y: topH * 0.5 },
     ],
     seamOutline: topOutline,
     cutOutline: offsetClosedPolyline(topOutline, seamAllowanceCm),
@@ -143,9 +151,9 @@ export function buildCollarPieces(halfNeckArcCm: number, seamAllowanceCm: number
       ],
     ],
     drillPoints: [{ x: collarW * 0.5, y: 3.0 }],
-    notches: [makeNotch(collarW * 0.5, 0.4, 0, 0.6, 'CB_TOP_COLLAR')],
-    callouts: [{ label: `NECK ${collarW.toFixed(1)}cm`, x: 4, y: topH - 1.5 }],
-    seamMetrics: {},
+    notches: [makeNotch(collarW * 0.5, curveDrop * 0.35, 0, 0.6, 'CB_TOP_COLLAR')],
+    callouts: [{ label: `NECK ${topNeckArcCm.toFixed(1)}cm`, x: 3.5, y: topH - 1.5 }],
+    seamMetrics: { necklineArcCm: topNeckArcCm },
     offsetX: 0,
     offsetY: 0,
   };
@@ -153,7 +161,7 @@ export function buildCollarPieces(halfNeckArcCm: number, seamAllowanceCm: number
   const underCollar: PatternPiece = {
     id: 'under-collar',
     title: 'UNDER COLLAR (BIAS)',
-    cutQuantity: 'CUT 2 ON 45° BIAS',
+    cutQuantity: 'CUT 2 ON 45 DEG BIAS',
     widthCm: Number((collarW + 1.0).toFixed(1)),
     heightCm: underH,
     seamAllowanceCm,
@@ -172,9 +180,9 @@ export function buildCollarPieces(halfNeckArcCm: number, seamAllowanceCm: number
       ],
     ],
     drillPoints: [{ x: collarW * 0.5, y: 2.9 }],
-    notches: [makeNotch(collarW * 0.5, 0.35, 0, 0.6, 'CB_UNDER_COLLAR')],
-    callouts: [{ label: `BIAS 45° · ${(collarW - 0.3).toFixed(1)}cm`, x: 3.5, y: underH - 1.5 }],
-    seamMetrics: {},
+    notches: [makeNotch(collarW * 0.5, curveDrop * 0.35, 0, 0.6, 'CB_UNDER_COLLAR')],
+    callouts: [{ label: `BIAS 45 DEG - ${underNeckArcCm.toFixed(1)}cm`, x: 2.5, y: underH - 1.5 }],
+    seamMetrics: { necklineArcCm: underNeckArcCm },
     offsetX: 0,
     offsetY: 0,
   };
@@ -202,7 +210,7 @@ export function buildTrouserAuxiliaryPieces(
   const waistband: PatternPiece = {
     id: 'waistband',
     title: 'TROUSER WAISTBAND',
-    cutQuantity: 'CUT 2 (MIRRORED · FUSED)',
+    cutQuantity: 'CUT 2 (MIRRORED - FUSED)',
     widthCm: halfLen,
     heightCm: bandH,
     seamAllowanceCm,
@@ -269,7 +277,7 @@ export function buildTrouserAuxiliaryPieces(
     internalLines: [],
     drillPoints: [{ x: flyW * 0.5, y: flyH - 3.5 }],
     notches: [makeNotch(0, 1.5, 0.7, 0, 'FLY_WAIST_TOP')],
-    callouts: [{ label: `${flyW}×${flyH}cm`, x: 0.8, y: flyH * 0.52 }],
+    callouts: [{ label: `${flyW}x${flyH}cm`, x: 0.8, y: flyH * 0.52 }],
     seamMetrics: {},
     offsetX: 0,
     offsetY: 0,

@@ -136,11 +136,14 @@ export function generateGarmentPatternBlueprint(params: {
     if (isTailoredLapel) {
       pieces.push(
         buildFrontFacingPiece({
+          frontEdgeForFacing: front.frontEdgeForFacing,
+          pNeckSh: front.pNeckSh,
+          pBreak: front.pBreak,
+          pRollTop: front.pRollTop,
+          cfLineX: front.cfLineX,
           neckDrop: front.neckDrop,
-          neckW: front.neckW,
           waistY: front.waistY,
           hemY: front.sideHemY,
-          cfX: front.cfX,
           seamAllowanceCm,
         }),
       );
@@ -163,7 +166,9 @@ export function generateGarmentPatternBlueprint(params: {
     }
 
     if (isTailoredLapel) {
-      pieces.push(...buildCollarPieces(halfShoulder * 0.92, seamAllowanceCm));
+      // Exact measured front + back neckline length drives both top & under collar (< 0.1 cm match!)
+      const measuredHalfNeckArcCm = Number((front.necklineArcCm + back.necklineArcCm).toFixed(2));
+      pieces.push(...buildCollarPieces(measuredHalfNeckArcCm, seamAllowanceCm));
     }
   }
 

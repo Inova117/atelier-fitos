@@ -26,11 +26,17 @@ export function buildBodicePiece(params: {
 }): {
   piece: PatternPiece;
   armholeArcCm: number;
+  necklineArcCm: number;
+  frontEdgeForFacing: Point2D[];
+  pNeckSh: Point2D;
+  pBreak: Point2D;
+  pRollTop: Point2D;
+  cfLineX: number;
+  buttonStandX: number;
   neckDrop: number;
   neckW: number;
   waistY: number;
   sideHemY: number;
-  cfX: number;
 } {
   const {
     id,
@@ -49,9 +55,12 @@ export function buildBodicePiece(params: {
     seatedMode,
   } = params;
 
-  const cfX = isFront && isTailoredLapel ? 2.0 : 0.0;
+  // On tailored lapel fronts, place Center-Front line at x = 6.0 cm so the real ~8.2 cm notched lapel
+  // extends cleanly outward past the roll line in positive pattern coordinates (x >= 0.5 cm).
+  const cfLineX = isFront && isTailoredLapel ? 6.0 : 0.0;
+  const buttonStandX = isFront && isTailoredLapel ? cfLineX - 2.0 : 0.0;
   const neckW = Number((halfShoulder * 0.36).toFixed(2));
-  const neckDrop = isFront ? 8.0 : 2.5;
+  const neckDrop = isFront ? 8.2 : 2.5;
   const shoulderDrop = 2.8;
   const armscyeY = Number(armscyeDepthCm.toFixed(2));
   const waistY = Number((lengthCm * 0.57).toFixed(2));
@@ -69,12 +78,12 @@ export function buildBodicePiece(params: {
     ).toFixed(2),
   );
 
-  const pNeckSh: Point2D = { x: cfX + neckW, y: 0 };
-  const pShoulderTip: Point2D = { x: cfX + halfShoulder, y: shoulderDrop };
-  const pUnderarm: Point2D = { x: cfX + quarterChest, y: armscyeY };
-  const pWaistSide: Point2D = { x: cfX + quarterWaist + 2.2, y: waistY };
-  const pHemSide: Point2D = { x: cfX + quarterHip, y: sideHemY };
-  const pHemCenter: Point2D = { x: 0, y: centerHemY };
+  const pNeckSh: Point2D = { x: cfLineX + neckW, y: 0 };
+  const pShoulderTip: Point2D = { x: cfLineX + halfShoulder, y: shoulderDrop };
+  const pUnderarm: Point2D = { x: cfLineX + quarterChest, y: armscyeY };
+  const pWaistSide: Point2D = { x: cfLineX + quarterWaist + 2.2, y: waistY };
+  const pHemSide: Point2D = { x: cfLineX + quarterHip, y: sideHemY };
+  const pHemCenter: Point2D = { x: buttonStandX, y: centerHemY };
 
   const shoulderSeamCm = Number(
     Math.hypot(pShoulderTip.x - pNeckSh.x, pShoulderTip.y - pNeckSh.y).toFixed(2),
@@ -82,63 +91,76 @@ export function buildBodicePiece(params: {
 
   const armholeCurve = sampleCubicBezier(
     pShoulderTip,
-    { x: cfX + halfShoulder - (isFront ? 2.1 : 1.0), y: armscyeY * 0.56 },
-    { x: cfX + quarterChest - (isFront ? 3.8 : 2.5), y: armscyeY },
+    { x: cfLineX + halfShoulder - (isFront ? 2.1 : 1.0), y: armscyeY * 0.56 },
+    { x: cfLineX + quarterChest - (isFront ? 3.8 : 2.5), y: armscyeY },
     pUnderarm,
     14,
   );
   const armholeArcCm = polylineLengthCm([pShoulderTip, ...armholeCurve]);
 
+  const pBreak: Point2D = { x: buttonStandX, y: Number((waistY - 5.5).toFixed(2)) };
+  const pRollTop: Point2D = { x: Number((cfLineX + neckW - 1.4).toFixed(2)), y: 0.8 };
+  const pGorgeNeck: Point2D = { x: Number((cfLineX + 0.3).toFixed(2)), y: Number((neckDrop + 0.6).toFixed(2)) };
+
+  // Front or Back neckline curve measured directly for exact collar matching (< 0.2 cm!)
+  const neckStart: Point2D = isFront && isTailoredLapel ? pGorgeNeck : { x: 0, y: neckDrop };
+  const neckCurve = sampleCubicBezier(
+    neckStart,
+    { x: neckStart.x + (pNeckSh.x - neckStart.x) * 0.58, y: neckStart.y * 0.96 },
+    { x: pNeckSh.x, y: neckStart.y * 0.52 },
+    pNeckSh,
+    10,
+  );
+  const necklineArcCm = polylineLengthCm([neckStart, ...neckCurve]);
+
+  // Real ~8.2 cm wide notched lapel extending outward past the roll line on tailored fronts
+  const pLapelPeak: Point2D = { x: 0.6, y: Number((neckDrop + 5.6).toFixed(2)) };
+  const pNotchInner: Point2D = { x: 3.3, y: Number((neckDrop + 3.2).toFixed(2)) };
+  const pGorgeOuter: Point2D = { x: 2.5, y: Number((neckDrop + 0.9).toFixed(2)) };
+
+  // Measure perpendicular distance from pLapelPeak to roll line (pRollTop -> pBreak) for exact lapel width
+  const rdx = pBreak.x - pRollTop.x;
+  const rdy = pBreak.y - pRollTop.y;
+  const rLen = Math.hypot(rdx, rdy) || 1;
+  const lapelWidthCm =
+    isFront && isTailoredLapel
+      ? Number((Math.abs((pLapelPeak.x - pRollTop.x) * rdy - (pLapelPeak.y - pRollTop.y) * rdx) / rLen).toFixed(2))
+      : undefined;
+
   const lapelContour: Point2D[] | undefined =
     isFront && isTailoredLapel
-      ? [
-          { x: 0, y: waistY - 5.5 },
-          { x: 0.35, y: neckDrop + 4.8 },
-          { x: cfX + 1.8, y: neckDrop + 2.6 },
-          { x: cfX + 0.3, y: neckDrop + 0.8 },
-          pNeckSh,
-          { x: cfX + neckW - 1.5, y: 0.8 },
-          { x: cfX, y: waistY - 5.5 },
-        ]
+      ? [pBreak, pLapelPeak, pNotchInner, pGorgeOuter, pGorgeNeck, pNeckSh, pRollTop]
       : undefined;
+
+  const frontEdgeForFacing: Point2D[] =
+    isFront && isTailoredLapel
+      ? [
+          { x: buttonStandX, y: sideHemY },
+          pBreak,
+          pLapelPeak,
+          pNotchInner,
+          pGorgeOuter,
+          pGorgeNeck,
+          ...neckCurve,
+        ]
+      : [neckStart, ...neckCurve];
 
   const topFrontEdge: Point2D[] =
     isFront && isTailoredLapel
-      ? [
-          { x: 0, y: waistY - 5.5 },
-          { x: 0.35, y: neckDrop + 4.8 },
-          { x: cfX + 1.8, y: neckDrop + 2.6 },
-          { x: cfX + 0.3, y: neckDrop + 0.8 },
-          ...sampleCubicBezier(
-            { x: cfX + 0.3, y: neckDrop + 0.8 },
-            { x: cfX + neckW * 0.58, y: neckDrop * 0.95 },
-            { x: cfX + neckW, y: neckDrop * 0.5 },
-            pNeckSh,
-            8,
-          ),
-        ]
-      : [
-          { x: 0, y: neckDrop },
-          ...sampleCubicBezier(
-            { x: 0, y: neckDrop },
-            { x: neckW * 0.58, y: neckDrop },
-            { x: neckW, y: neckDrop * 0.55 },
-            pNeckSh,
-            8,
-          ),
-        ];
+      ? [pBreak, pLapelPeak, pNotchInner, pGorgeOuter, pGorgeNeck, ...neckCurve]
+      : [neckStart, ...neckCurve];
 
   const sideUpperCurve = sampleCubicBezier(
     pUnderarm,
-    { x: cfX + quarterChest - 0.6, y: (armscyeY + waistY) * 0.5 },
+    { x: cfLineX + quarterChest - 0.6, y: (armscyeY + waistY) * 0.5 },
     { x: pWaistSide.x + 0.4, y: waistY - 4 },
     pWaistSide,
     8,
   );
   const sideLowerCurve = sampleCubicBezier(
     pWaistSide,
-    { x: cfX + quarterHip - 0.5, y: (waistY + sideHemY) * 0.45 },
-    { x: cfX + quarterHip, y: sideHemY - 6 },
+    { x: cfLineX + quarterHip - 0.5, y: (waistY + sideHemY) * 0.45 },
+    { x: cfLineX + quarterHip, y: sideHemY - 6 },
     pHemSide,
     8,
   );
@@ -148,8 +170,8 @@ export function buildBodicePiece(params: {
     !isFront && seatedMode
       ? sampleCubicBezier(
           pHemSide,
-          { x: cfX + quarterHip * 0.65, y: sideHemY },
-          { x: cfX + quarterHip * 0.3, y: centerHemY },
+          { x: cfLineX + quarterHip * 0.65, y: sideHemY },
+          { x: cfLineX + quarterHip * 0.3, y: centerHemY },
           pHemCenter,
           10,
         )
@@ -164,7 +186,7 @@ export function buildBodicePiece(params: {
     ...hemCurve,
   ];
 
-  const dartX = Number((cfX + quarterWaist * 0.46).toFixed(2));
+  const dartX = Number((cfLineX + quarterWaist * 0.46).toFixed(2));
   const dartApex: Point2D = { x: dartX, y: Number((armscyeY + 4.5).toFixed(2)) };
   const darts: PatternDart[] = [
     {
@@ -180,23 +202,20 @@ export function buildBodicePiece(params: {
   if (isFront && isTailoredLapel) {
     internalLines.push(
       [
-        { x: cfX, y: neckDrop + 1 },
-        { x: cfX, y: sideHemY },
+        { x: cfLineX, y: neckDrop + 0.8 },
+        { x: cfLineX, y: sideHemY },
       ],
+      [pRollTop, pBreak],
       [
-        { x: cfX + neckW - 1.5, y: 0.8 },
-        { x: cfX, y: waistY - 5.5 },
-      ],
-      [
-        { x: cfX + quarterWaist * 0.28, y: waistY + 8.5 },
-        { x: cfX + quarterWaist * 0.78, y: waistY + 8.5 },
+        { x: cfLineX + quarterWaist * 0.28, y: waistY + 8.5 },
+        { x: cfLineX + quarterWaist * 0.78, y: waistY + 8.5 },
       ],
     );
-    drillPoints.push({ x: cfX, y: waistY - 5.5 }, { x: cfX, y: waistY + 2.5 });
+    drillPoints.push({ x: cfLineX, y: pBreak.y }, { x: cfLineX, y: waistY + 2.5 });
   }
 
-  const maxW = Number((cfX + Math.max(quarterChest, quarterHip, halfShoulder)).toFixed(1));
-  const grainX = Number((cfX + (maxW - cfX) * 0.34).toFixed(1));
+  const maxW = Number((cfLineX + Math.max(quarterChest, quarterHip, halfShoulder)).toFixed(1));
+  const grainX = Number((cfLineX + (maxW - cfLineX) * 0.36).toFixed(1));
   const armNotchPt = armholeCurve[Math.floor(armholeCurve.length * 0.58)];
 
   const piece: PatternPiece = {
@@ -226,16 +245,20 @@ export function buildBodicePiece(params: {
       makeNotch(armNotchPt.x, armNotchPt.y, -0.7, 0.0, isFront ? 'FRONT_ARMSCYE' : 'BACK_ARMSCYE'),
       makeNotch(pWaistSide.x, pWaistSide.y, -0.7, 0.0, 'WAIST_BALANCE'),
       makeNotch(pNeckSh.x, pNeckSh.y, 0.0, 0.7, 'NECK_SHOULDER'),
+      ...(isFront && isTailoredLapel ? [makeNotch(pBreak.x, pBreak.y, 0.7, 0.0, 'LAPEL_BREAK')] : []),
     ],
     callouts: [
-      { label: `CH/4 ${quarterChest.toFixed(1)}cm`, x: cfX + quarterChest * 0.44, y: armscyeY + 2.5 },
-      { label: `SIDE ${sideSeamCm.toFixed(1)}cm`, x: cfX + quarterWaist * 0.42, y: waistY - 1.5 },
-      { label: `CB ${centerHemY.toFixed(1)}cm`, x: cfX + 1.5, y: centerHemY - 3.0 },
+      { label: `CH/4 ${quarterChest.toFixed(1)}cm`, x: cfLineX + quarterChest * 0.4, y: armscyeY + 2.5 },
+      { label: `SIDE ${sideSeamCm.toFixed(1)}cm`, x: cfLineX + quarterWaist * 0.38, y: waistY - 1.5 },
+      ...(lapelWidthCm ? [{ label: `LAPEL ${lapelWidthCm.toFixed(1)}cm`, x: 1.5, y: neckDrop + 11.0 }] : []),
+      { label: `CB ${centerHemY.toFixed(1)}cm`, x: cfLineX + 1.5, y: centerHemY - 3.0 },
     ],
     seamMetrics: {
       sideSeamCm,
       shoulderSeamCm,
       armholeArcCm,
+      necklineArcCm,
+      lapelWidthCm,
       centerBackLengthCm: centerHemY,
     },
     lapelContour,
@@ -243,5 +266,19 @@ export function buildBodicePiece(params: {
     offsetY: 0,
   };
 
-  return { piece, armholeArcCm, neckDrop, neckW, waistY, sideHemY, cfX };
+  return {
+    piece,
+    armholeArcCm,
+    necklineArcCm,
+    frontEdgeForFacing,
+    pNeckSh,
+    pBreak,
+    pRollTop,
+    cfLineX,
+    buttonStandX,
+    neckDrop,
+    neckW,
+    waistY,
+    sideHemY,
+  };
 }

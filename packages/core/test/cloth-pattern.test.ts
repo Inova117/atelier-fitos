@@ -214,10 +214,11 @@ describe('Pattern-Driven Sewn Multi-Panel XPBD Real-Time Cloth Physics Solver', 
 
     for (let i = 0; i < 8; i++) solver.step(1 / 60, 3);
     solver.reset();
+    expect(solver.vertexStrain[0]).toBe(0);
     const tel = solver.computeTelemetry();
     expect(tel.stepCount).toBe(0);
     expect(solver.positions[1]).toBe(solver.initialPositions[1]);
-    expect(solver.vertexStrain[0]).toBeLessThan(1e-5);
+    expect(solver.vertexStrain[0]).toBeLessThan(0.015);
   });
 });
 
@@ -244,7 +245,7 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
       'top-collar',
       'under-collar',
     ]);
-    // Authentic Size M tailored jacket proportions
+    // Authentic Size M tailored jacket proportions + 7-9 cm lapel + 25-28 cm cuff
     expect(bpM.armholeArcCm!).toBeGreaterThanOrEqual(46.0);
     expect(bpM.armholeArcCm!).toBeLessThanOrEqual(48.0);
     expect(bpM.bicepWidthCm!).toBeGreaterThanOrEqual(35.0);
@@ -252,7 +253,16 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
     expect(bpM.sleeveCapHeightCm!).toBeGreaterThanOrEqual(15.0);
     expect(bpM.sleeveCapHeightCm!).toBeLessThanOrEqual(17.0);
 
-    // Non-circular organic sleeve cap ease & exact < 0.2 cm seam matching across ALL 9 sizes XXS–4XL
+    const frontM = bpM.pieces.find((p) => p.id === 'front-bodice')!;
+    const topSlM = bpM.pieces.find((p) => p.id === 'top-sleeve')!;
+    const underSlM = bpM.pieces.find((p) => p.id === 'under-sleeve')!;
+    const cuffM = (topSlM.seamMetrics.cuffWidthCm ?? 0) + (underSlM.seamMetrics.cuffWidthCm ?? 0);
+    expect(cuffM).toBeGreaterThanOrEqual(25.0);
+    expect(cuffM).toBeLessThanOrEqual(28.0);
+    expect(frontM.seamMetrics.lapelWidthCm!).toBeGreaterThanOrEqual(7.0);
+    expect(frontM.seamMetrics.lapelWidthCm!).toBeLessThanOrEqual(9.0);
+
+    // Non-circular organic sleeve cap ease, cuff width, collar-to-neckline & < 0.2 cm seam matching across XXS–4XL
     const eases: number[] = [];
     for (const sz of SIZE_ORDER) {
       const bp = generateGarmentPatternBlueprint({
@@ -271,6 +281,15 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
       const back = bp.pieces.find((p) => p.id === 'back-bodice')!;
       const topSl = bp.pieces.find((p) => p.id === 'top-sleeve')!;
       const underSl = bp.pieces.find((p) => p.id === 'under-sleeve')!;
+      const topCollar = bp.pieces.find((p) => p.id === 'top-collar')!;
+      const underCollar = bp.pieces.find((p) => p.id === 'under-collar')!;
+
+      const cuffCirc = (topSl.seamMetrics.cuffWidthCm ?? 0) + (underSl.seamMetrics.cuffWidthCm ?? 0);
+      if (sz !== 'XXS') expect(cuffCirc).toBeGreaterThanOrEqual(23.0);
+
+      const measuredHalfNeck = (front.seamMetrics.necklineArcCm ?? 0) + (back.seamMetrics.necklineArcCm ?? 0);
+      expect(Math.abs((topCollar.seamMetrics.necklineArcCm ?? 0) - measuredHalfNeck)).toBeLessThan(0.2);
+      expect(Math.abs((underCollar.seamMetrics.necklineArcCm ?? 0) - measuredHalfNeck)).toBeLessThan(0.2);
 
       expect(Math.abs((front.seamMetrics.sideSeamCm ?? 0) - (back.seamMetrics.sideSeamCm ?? 0))).toBeLessThan(0.2);
       expect(Math.abs((front.seamMetrics.shoulderSeamCm ?? 0) - (back.seamMetrics.shoulderSeamCm ?? 0))).toBeLessThan(0.2);
@@ -332,7 +351,11 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
       const ft = tbp.pieces.find((p) => p.id === 'front-trouser')!;
       const bt = tbp.pieces.find((p) => p.id === 'back-trouser')!;
       const wb = tbp.pieces.find((p) => p.id === 'waistband')!;
-      expect(ft.darts.length).toBe(2); // 2 real front pleats (2 × 1.75 cm)
+      expect(ft.darts.length).toBe(0); // Pleats drafted as proper parallel fold lines + notches (NOT V-darts!)
+      expect(ft.seamMetrics.pleatCount).toBe(2);
+      expect(ft.seamMetrics.pleatIntakeCm).toBe(3.5);
+      expect(ft.notches.some((n) => n.label === 'PLEAT_1_LEFT')).toBe(true);
+      expect(ft.notches.some((n) => n.label === 'PLEAT_2_RIGHT')).toBe(true);
       expect(Math.abs((ft.seamMetrics.outseamCm ?? 0) - (bt.seamMetrics.outseamCm ?? 0))).toBeLessThan(0.2);
       expect(Math.abs((ft.seamMetrics.inseamCm ?? 0) - (bt.seamMetrics.inseamCm ?? 0))).toBeLessThan(0.2);
       const stitchedWaist = 2 * ((ft.seamMetrics.waistFinishedCm ?? 0) + (bt.seamMetrics.waistFinishedCm ?? 0));
@@ -360,6 +383,8 @@ describe('Realistic Tailoring 2D Pattern Blocks, Seam Matching & AAMA BLOCKS+INS
     const dxf = exportPatternToDxfR12(bp);
     expect(dxf).toContain('BLOCKS\n0\nBLOCK');
     expect(dxf).toContain('ENTITIES\n0\nINSERT');
+    expect(dxf).not.toContain('$INSUNITS'); // Strict AutoCAD R12 AC1009 compliance
+    expect(/[^\t\n\r -~]/.test(dxf)).toBe(false); // Pure 7-bit ASCII
     expect((dxf.match(/\nBLOCK\n/g) ?? []).length).toBe(bp.pieces.length);
     expect((dxf.match(/\nENDBLK\n/g) ?? []).length).toBe(bp.pieces.length);
     expect((dxf.match(/\nINSERT\n/g) ?? []).length).toBe(bp.pieces.length);

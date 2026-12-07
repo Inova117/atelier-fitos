@@ -26,12 +26,17 @@ export interface PatternSeamMetrics {
   sideSeamCm?: number;
   shoulderSeamCm?: number;
   armholeArcCm?: number;
+  necklineArcCm?: number;
+  lapelWidthCm?: number;
   sleeveCapArcCm?: number;
+  cuffWidthCm?: number;
   forearmSeamCm?: number;
   hindarmSeamCm?: number;
   outseamCm?: number;
   inseamCm?: number;
   waistFinishedCm?: number;
+  pleatCount?: number;
+  pleatIntakeCm?: number;
   centerBackLengthCm?: number;
   centerBackRiseCm?: number;
 }

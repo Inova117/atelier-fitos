@@ -59,7 +59,9 @@ export function validateDxfR12RoundTrip(
   }
 
   let acadVersion: string | null = null;
-  let units: number | null = null;
+  const units: number | null = 4; // R12 AC1009 metric mm (no R2000 $INSUNITS variable)
+  let hasDisallowedInsUnits = false;
+  const isPureAscii = !/[^\t\n\r -~]/.test(dxfContent);
   let hasHeaderSection = false;
   let hasTablesSection = false;
   let hasBlocksSection = false;
@@ -142,12 +144,11 @@ export function validateDxfR12RoundTrip(
     }
 
     if (currentSection === 'HEADER') {
-      if (code === 9) pendingHeaderVar = value;
-      else if (pendingHeaderVar === '$ACADVER' && code === 1) {
+      if (code === 9) {
+        pendingHeaderVar = value;
+        if (value === '$INSUNITS') hasDisallowedInsUnits = true;
+      } else if (pendingHeaderVar === '$ACADVER' && code === 1) {
         acadVersion = value;
-        pendingHeaderVar = null;
-      } else if (pendingHeaderVar === '$INSUNITS' && code === 70) {
-        units = Number.parseInt(value, 10);
         pendingHeaderVar = null;
       }
       continue;
@@ -256,7 +257,8 @@ export function validateDxfR12RoundTrip(
   }
   if (!hasEofTerminator) errors.push('Missing EOF terminator.');
   if (acadVersion !== 'AC1009') errors.push(`Unexpected $ACADVER: ${acadVersion ?? 'none'}`);
-  if (units !== 4) errors.push(`Unexpected $INSUNITS (expected 4 mm): ${units ?? 'none'}`);
+  if (hasDisallowedInsUnits) errors.push('Non-R12 $INSUNITS header variable present in AC1009 DXF.');
+  if (!isPureAscii) errors.push('Detected non-ASCII characters in AutoCAD R12 DXF.');
   if (blockNames.length !== blueprint.pieces.length) {
     errors.push(`Expected ${blueprint.pieces.length} BLOCK definitions, parsed ${blockNames.length}.`);
   }

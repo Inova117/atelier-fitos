@@ -3,6 +3,7 @@ import {
   polylineLengthCm,
   sampleCubicBezier,
   type PatternDart,
+  type PatternNotch,
   type PatternPiece,
   type Point2D,
 } from './pattern-geometry.js';
@@ -13,8 +14,8 @@ export { buildCollarPieces, buildFrontFacingPiece, buildTrouserAuxiliaryPieces, 
 /**
  * Genuine Aldrich/Müller Two-Piece Tailored Sleeve (Top Sleeve + Under Sleeve):
  * - Drafted organically from graded bicepWidthCm and capHeightCm (ZERO circular bisection solver!).
- * - Asymmetric front hollow vs fuller back cap shaping with aligned pitch notches.
- * - Forearm and hindarm seams match between Top Sleeve and Under Sleeve (< 0.1 cm delta).
+ * - Proportional cuff tapering (~0.74x bicep -> 25-28 cm combined cuff at Size M, >= 23 cm at XS).
+ * - Forearm and hindarm seams match between Top Sleeve and Under Sleeve (< 0.15 cm delta).
  */
 export function buildTwoPieceSleeve(params: {
   sleeveLengthCm: number;
@@ -28,12 +29,19 @@ export function buildTwoPieceSleeve(params: {
 } {
   const { sleeveLengthCm, bicepWidthCm, capHeightCm, seamAllowanceCm } = params;
 
-  // Classic two-piece tailored sleeve proportions: Top Sleeve spans 62% of bicep across the crown,
-  // Under Sleeve spans 38% across the concave under-scye, meeting at the front & back pitch points.
   const topW = Number((bicepWidthCm * 0.62).toFixed(2));
   const underW = Number((bicepWidthCm * 0.38).toFixed(2));
   const pitchY = Number((capHeightCm * 0.78).toFixed(2));
-  const crownX = Number((topW * 0.48).toFixed(2)); // slightly forward crown peak
+  const crownX = Number((topW * 0.48).toFixed(2));
+
+  // Proportional cuff width per piece (~0.74x each piece's own bicep width -> ~26.5 cm combined at M!)
+  const cuffRatio = 0.74;
+  const topCuffW = Number((topW * cuffRatio).toFixed(2));
+  const underCuffW = Number((underW * cuffRatio).toFixed(2));
+  const topForeInset = Number(((topW - topCuffW) * 0.35).toFixed(2));
+  const topHindInset = Number(((topW - topCuffW) * 0.65).toFixed(2));
+  const underForeInset = Number(((underW - underCuffW) * 0.35).toFixed(2));
+  const underHindInset = Number(((underW - underCuffW) * 0.65).toFixed(2));
 
   // Top Sleeve Cap (asymmetric front hollow -> crown -> fuller back shoulder ease)
   const pFrontPitch: Point2D = { x: 0, y: pitchY };
@@ -57,26 +65,21 @@ export function buildTwoPieceSleeve(params: {
   const topCapPts = [pFrontPitch, ...frontCapCurve, ...backCapCurve];
   const topCapArcCm = polylineLengthCm(topCapPts);
 
-  // Shared vertical elbow/cuff geometry so Top & Under forearm and hindarm seams match identically
   const elbowY = Number((pitchY + (sleeveLengthCm - pitchY) * 0.52).toFixed(2));
   const cuffY = Number(sleeveLengthCm.toFixed(2));
-  const forearmInset = 1.6;
-  const hindarmTaper = Number((topW * 0.28).toFixed(2));
-  const underTaper = Number((underW * 0.26).toFixed(2));
 
-  // Top Sleeve forearm (left) & hindarm (right) seams
   const topHindarm = sampleCubicBezier(
     pBackPitch,
-    { x: topW - hindarmTaper * 0.22, y: elbowY },
-    { x: topW - hindarmTaper * 0.72, y: (elbowY + cuffY) * 0.5 },
-    { x: topW - hindarmTaper, y: cuffY },
+    { x: topW - topHindInset * 0.25, y: elbowY },
+    { x: topW - topHindInset * 0.72, y: (elbowY + cuffY) * 0.5 },
+    { x: topW - topHindInset, y: cuffY },
     8,
   );
   const topForearmDown = sampleCubicBezier(
     pFrontPitch,
-    { x: forearmInset * 1.15, y: elbowY },
-    { x: forearmInset * 0.7, y: (elbowY + cuffY) * 0.5 },
-    { x: forearmInset, y: cuffY },
+    { x: topForeInset * 0.85, y: elbowY },
+    { x: topForeInset * 0.95, y: (elbowY + cuffY) * 0.5 },
+    { x: topForeInset, y: cuffY },
     8,
   );
   const topForearmSeamCm = polylineLengthCm([pFrontPitch, ...topForearmDown]);
@@ -107,8 +110,8 @@ export function buildTwoPieceSleeve(params: {
         { x: topW, y: pitchY },
       ],
       [
-        { x: forearmInset * 0.9, y: elbowY },
-        { x: topW - hindarmTaper * 0.35, y: elbowY },
+        { x: topForeInset * 0.8, y: elbowY },
+        { x: topW - topHindInset * 0.3, y: elbowY },
       ],
     ],
     drillPoints: [{ x: crownX, y: pitchY }],
@@ -121,10 +124,11 @@ export function buildTwoPieceSleeve(params: {
     callouts: [
       { label: `BICEP ${bicepWidthCm.toFixed(1)}cm`, x: crownX - 5.5, y: pitchY + 3.2 },
       { label: `CAP H ${capHeightCm.toFixed(1)}cm`, x: crownX - 5.0, y: pitchY * 0.52 },
-      { label: `LEN ${cuffY.toFixed(1)}cm`, x: crownX - 4.5, y: cuffY - 4.5 },
+      { label: `CUFF ${(topCuffW + underCuffW).toFixed(1)}cm`, x: crownX - 5.0, y: cuffY - 4.5 },
     ],
     seamMetrics: {
       sleeveCapArcCm: topCapArcCm,
+      cuffWidthCm: topCuffW,
       forearmSeamCm: topForearmSeamCm,
       hindarmSeamCm: topHindarmSeamCm,
     },
@@ -133,7 +137,7 @@ export function buildTwoPieceSleeve(params: {
   };
 
   // Under Sleeve: concave under-scye dip connecting front pitch to back pitch,
-  // with identical forearm & hindarm seam curves (< 0.1 cm seam delta!)
+  // with proportional wrist width & matched forearm/hindarm seams (< 0.15 cm delta!)
   const scyeDipCm = Number(Math.max(2.0, capHeightCm - pitchY).toFixed(2));
   const uFrontTop: Point2D = { x: 0, y: 0 };
   const uBackTop: Point2D = { x: underW, y: 0 };
@@ -148,19 +152,18 @@ export function buildTwoPieceSleeve(params: {
 
   const underLen = Number((cuffY - pitchY).toFixed(2));
   const uElbowY = Number((elbowY - pitchY).toFixed(2));
-  // Use identical lateral offsets as Top Sleeve forearm/hindarm so arc lengths match exactly
   const underHindarm = sampleCubicBezier(
     uBackTop,
-    { x: underW - hindarmTaper * 0.22, y: uElbowY },
-    { x: underW - hindarmTaper * 0.72, y: (uElbowY + underLen) * 0.5 },
-    { x: underW - hindarmTaper, y: underLen },
+    { x: underW - underHindInset * 0.25, y: uElbowY },
+    { x: underW - underHindInset * 0.72, y: (uElbowY + underLen) * 0.5 },
+    { x: underW - underHindInset, y: underLen },
     8,
   );
   const underForearmDown = sampleCubicBezier(
     uFrontTop,
-    { x: forearmInset * 1.15, y: uElbowY },
-    { x: forearmInset * 0.7, y: (uElbowY + underLen) * 0.5 },
-    { x: forearmInset, y: underLen },
+    { x: underForeInset * 0.85, y: uElbowY },
+    { x: underForeInset * 0.95, y: (uElbowY + underLen) * 0.5 },
+    { x: underForeInset, y: underLen },
     8,
   );
   const underForearmSeamCm = polylineLengthCm([uFrontTop, ...underForearmDown]);
@@ -177,7 +180,7 @@ export function buildTwoPieceSleeve(params: {
     id: 'under-sleeve',
     title: 'UNDER SLEEVE (2-PC)',
     cutQuantity: 'CUT 2 (MIRRORED)',
-    widthCm: Number(Math.max(underW, underW - underTaper + forearmInset).toFixed(1)),
+    widthCm: Number(underW.toFixed(1)),
     heightCm: underLen,
     seamAllowanceCm,
     grainAngleDeg: 0,
@@ -190,8 +193,8 @@ export function buildTwoPieceSleeve(params: {
     darts: [],
     internalLines: [
       [
-        { x: forearmInset * 0.9, y: uElbowY },
-        { x: underW - hindarmTaper * 0.35, y: uElbowY },
+        { x: underForeInset * 0.8, y: uElbowY },
+        { x: underW - underHindInset * 0.3, y: uElbowY },
       ],
     ],
     drillPoints: [{ x: underW * 0.5, y: uElbowY }],
@@ -201,11 +204,12 @@ export function buildTwoPieceSleeve(params: {
       makeNotch(underHindarm[3].x, underHindarm[3].y, -0.7, 0, 'UNDER_ELBOW_BACK'),
     ],
     callouts: [
-      { label: `SCYE ${underScyeArcCm.toFixed(1)}cm`, x: 1.5, y: scyeDipCm + 2.5 },
-      { label: `UNDER ${underLen.toFixed(1)}cm`, x: 1.5, y: underLen - 4.5 },
+      { label: `SCYE ${underScyeArcCm.toFixed(1)}cm`, x: 1.2, y: scyeDipCm + 2.5 },
+      { label: `CUFF ${underCuffW.toFixed(1)}cm`, x: 1.2, y: underLen - 4.5 },
     ],
     seamMetrics: {
       sleeveCapArcCm: underScyeArcCm,
+      cuffWidthCm: underCuffW,
       forearmSeamCm: underForearmSeamCm,
       hindarmSeamCm: underHindarmSeamCm,
     },
@@ -219,9 +223,9 @@ export function buildTwoPieceSleeve(params: {
 
 /**
  * Tailored Trouser Front / Back Panel with:
- * - 2 real front pleats (2 × 1.75 cm = 3.5 cm) & 1 back waist dart (2.5 cm) matching waistband circumference.
- * - Seated back rise applied ONLY at center-back waist (sloping smoothly to 0 at side seam) so
- *   front and back outseam & inseam lengths match identically (< 0.1 cm delta) standing AND seated!
+ * - 2 real front pleats (2 x 1.75 cm = 3.5 cm) drafted as proper parallel pleat fold lines + waist notches (NOT V-darts!).
+ * - 1 back waist dart (2.5 cm) matching waistband circumference (< 0.1 cm delta).
+ * - Seated back rise applied ONLY at center-back waist (sloping to 0 at side seam) for exact outseam matching!
  */
 export function buildTrouserPanel(params: {
   id: string;
@@ -235,21 +239,8 @@ export function buildTrouserPanel(params: {
   seamAllowanceCm: number;
   seatedMode: boolean;
 }): PatternPiece {
-  const {
-    id,
-    title,
-    isFront,
-    quarterWaist,
-    quarterHip,
-    baseRiseCm,
-    trouserBackRiseGainCm,
-    outseamCm,
-    seamAllowanceCm,
-    seatedMode,
-  } = params;
+  const { id, title, isFront, quarterWaist, quarterHip, baseRiseCm, trouserBackRiseGainCm, outseamCm, seamAllowanceCm, seatedMode } = params;
 
-  // Back center-back waist rises cleanly above side-seam waist level (standing +2.2cm, seated +2.2 + backRiseGain)
-  // while the outer side seam starts at the EXACT same relative height so front & back outseams match identically!
   const cbRiseExtra = isFront ? 0 : Number((2.2 + (seatedMode ? trouserBackRiseGainCm : 0)).toFixed(2));
   const waistOuterY = cbRiseExtra;
   const waistInnerY = isFront ? 1.0 : 0;
@@ -257,19 +248,17 @@ export function buildTrouserPanel(params: {
   const hemY = Number((waistOuterY + outseamCm).toFixed(2));
 
   const crotchExt = Number((isFront ? quarterHip * 0.21 : quarterHip * 0.37).toFixed(2));
-  const pleatTotalCm = 3.5; // 2 × 1.75 cm front pleats
+  const pleatTotalCm = 3.5; // 2 x 1.75 cm front pleats
   const backDartCm = 2.5;
   const waistIntake = isFront ? pleatTotalCm : backDartCm;
   const waistW = Number((quarterWaist + waistIntake).toFixed(2));
 
-  // Identical lateral hip/hem shaping relative to side-seam waist on front & back -> exact 0.00 cm outseam match!
   const sideHipOut = Number(Math.max(2.4, quarterHip - quarterWaist - 2.4).toFixed(2));
   const sideHipX = Number((crotchExt + waistW + sideHipOut).toFixed(2));
   const hemOuterX = Number((sideHipX - 1.6).toFixed(2));
   const inseamShift = Number((crotchExt * 0.45).toFixed(2));
-  // Ensure front & back inseam curves have identical lateral delta from crotch tip so inseam lengths match (< 0.15 cm)
   const commonInseamDx = 3.4;
-  const hemInnerX = Number((commonInseamDx).toFixed(2));
+  const hemInnerX = Number(commonInseamDx.toFixed(2));
 
   const pWaistInner: Point2D = { x: crotchExt, y: waistInnerY };
   const pWaistOuter: Point2D = { x: crotchExt + waistW, y: waistOuterY };
@@ -278,7 +267,6 @@ export function buildTrouserPanel(params: {
   const pHemInner: Point2D = { x: hemInnerX, y: hemY };
   const pCrotchTip: Point2D = { x: 0, y: hipY };
 
-  // Identical outseam curve shape (waistOuter -> hipOuter -> hemOuter) on front & back
   const waistToHipCurve = sampleCubicBezier(
     pWaistOuter,
     { x: sideHipX, y: waistOuterY + baseRiseCm * 0.4 },
@@ -289,7 +277,6 @@ export function buildTrouserPanel(params: {
   const outseamPts = [pWaistOuter, ...waistToHipCurve, pHemOuter];
   const outseamLengthCm = polylineLengthCm(outseamPts);
 
-  // Matched inseam curve (hemInner -> crotchTip)
   const inseamCurve = sampleCubicBezier(
     pHemInner,
     { x: commonInseamDx * 0.55, y: (hipY + hemY) * 0.5 },
@@ -321,30 +308,44 @@ export function buildTrouserPanel(params: {
   const grainX = Number((crotchExt + quarterHip * 0.45).toFixed(1));
   const kneeY = Number((hipY + (hemY - hipY) * 0.45).toFixed(1));
 
-  // 2 Real Front Pleats (2 × 1.75 cm) OR Back Waist Dart (2.5 cm)
+  // Front uses proper parallel pleat fold lines + waist fold notches (NOT V-shaped darts!)
+  const p1X = Number((crotchExt + waistW * 0.3).toFixed(2));
+  const p2X = Number((crotchExt + waistW * 0.56).toFixed(2));
+  const backDartApex: Point2D = { x: crotchExt + waistW * 0.45, y: waistOuterY + 13.5 };
   const darts: PatternDart[] = isFront
-    ? [
-        {
-          label: 'FRONT PLEAT 1 (1.75 cm)',
-          leftLeg: { x: crotchExt + waistW * 0.28 - 0.875, y: waistOuterY + 0.6 },
-          apex: { x: crotchExt + waistW * 0.28, y: waistOuterY + 12.0 },
-          rightLeg: { x: crotchExt + waistW * 0.28 + 0.875, y: waistOuterY + 0.6 },
-        },
-        {
-          label: 'FRONT PLEAT 2 (1.75 cm)',
-          leftLeg: { x: crotchExt + waistW * 0.54 - 0.875, y: waistOuterY + 0.4 },
-          apex: { x: crotchExt + waistW * 0.54, y: waistOuterY + 10.5 },
-          rightLeg: { x: crotchExt + waistW * 0.54 + 0.875, y: waistOuterY + 0.4 },
-        },
-      ]
+    ? []
     : [
         {
           label: 'BACK WAIST DART (2.5 cm)',
           leftLeg: { x: crotchExt + waistW * 0.45 - 1.25, y: waistOuterY * 0.45 },
-          apex: { x: crotchExt + waistW * 0.45, y: waistOuterY + 13.5 },
+          apex: backDartApex,
           rightLeg: { x: crotchExt + waistW * 0.45 + 1.25, y: waistOuterY * 0.45 },
         },
       ];
+
+  const internalLines: Array<[Point2D, Point2D]> = [
+    [
+      { x: inseamShift, y: kneeY },
+      { x: sideHipX - 1, y: kneeY },
+    ],
+  ];
+  const extraNotches: PatternNotch[] = [];
+  if (isFront) {
+    // 2 Parallel Pleat Fold Lines (1.75 cm each) + vertical trouser press crease line
+    internalLines.push(
+      [{ x: p1X - 0.875, y: waistOuterY + 0.6 }, { x: p1X - 0.875, y: hipY - 4.0 }],
+      [{ x: p1X + 0.875, y: waistOuterY + 0.6 }, { x: p1X + 0.875, y: hipY - 4.0 }],
+      [{ x: p2X - 0.875, y: waistOuterY + 0.4 }, { x: p2X - 0.875, y: hipY - 6.0 }],
+      [{ x: p2X + 0.875, y: waistOuterY + 0.4 }, { x: p2X + 0.875, y: hipY - 6.0 }],
+      [{ x: p1X, y: hipY - 4.0 }, { x: p1X, y: hemY - 2.0 }],
+    );
+    extraNotches.push(
+      makeNotch(p1X - 0.875, waistOuterY + 0.6, 0, 0.8, 'PLEAT_1_LEFT'),
+      makeNotch(p1X + 0.875, waistOuterY + 0.6, 0, 0.8, 'PLEAT_1_RIGHT'),
+      makeNotch(p2X - 0.875, waistOuterY + 0.4, 0, 0.8, 'PLEAT_2_LEFT'),
+      makeNotch(p2X + 0.875, waistOuterY + 0.4, 0, 0.8, 'PLEAT_2_RIGHT'),
+    );
+  }
 
   const waistEdgeLen = Number(Math.hypot(pWaistOuter.x - pWaistInner.x, pWaistOuter.y - pWaistInner.y).toFixed(2));
   const waistFinishedCm = Number((waistEdgeLen - waistIntake).toFixed(2));
@@ -364,26 +365,25 @@ export function buildTrouserPanel(params: {
     seamOutline: outline,
     cutOutline: offsetClosedPolyline(outline, seamAllowanceCm),
     darts,
-    internalLines: [
-      [
-        { x: inseamShift, y: kneeY },
-        { x: sideHipX - 1, y: kneeY },
-      ],
-    ],
-    drillPoints: [darts[0].apex],
+    internalLines,
+    drillPoints: isFront ? [{ x: p1X, y: hipY - 4.0 }, { x: p2X, y: hipY - 6.0 }] : [backDartApex],
     notches: [
       makeNotch(pHipOuter.x, pHipOuter.y, -0.8, 0, 'HIP_LINE'),
       makeNotch(pHemInner.x, kneeY, 0.8, 0, 'KNEE_BALANCE'),
       makeNotch(pWaistOuter.x, pWaistOuter.y, -0.8, 0, 'WAIST_OUTSEAM'),
+      ...extraNotches,
     ],
     callouts: [
       { label: `RISE ${(hipY - waistInnerY).toFixed(1)}cm`, x: crotchExt + 2, y: hipY - 2 },
+      ...(isFront ? [{ label: '2 PLEATS (2x1.75cm)', x: p1X - 2, y: waistOuterY + 4.5 }] : []),
       { label: `OUTSEAM ${outseamLengthCm.toFixed(1)}cm`, x: grainX - 8, y: hemY - 5 },
     ],
     seamMetrics: {
       outseamCm: outseamLengthCm,
       inseamCm: inseamLengthCm,
       waistFinishedCm,
+      pleatCount: isFront ? 2 : 0,
+      pleatIntakeCm: isFront ? pleatTotalCm : 0,
       centerBackRiseCm,
     },
     offsetX: 0,
