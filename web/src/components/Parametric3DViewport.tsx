@@ -23,11 +23,18 @@ interface Props {
   garment: GarmentSpec;
   simulation: FitSimulationResult | null;
   compact?: boolean;
+  impulseSeq?: number;
 }
 
 type CameraPreset = 'front' | 'three-quarter' | 'side' | 'back';
 
-export function Parametric3DViewport({ profile, garment, simulation, compact = false }: Props) {
+export function Parametric3DViewport({
+  profile,
+  garment,
+  simulation,
+  compact = false,
+  impulseSeq = 0,
+}: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   // Flagship Default: Couture PBR (authentic luxury textile sheen, zero zebra clutter!)
   const [renderMode, setRenderMode] = useState<ViewportRenderMode>('editorial');
@@ -203,6 +210,13 @@ export function Parametric3DViewport({ profile, garment, simulation, compact = f
       xpbdHandleRef.current.setRenderMode(renderMode);
     }
   }, [renderMode]);
+
+  useEffect(() => {
+    if (impulseSeq > 0 && xpbdHandleRef.current) {
+      setDrapeLive(true);
+      setXpbdTelemetry(xpbdHandleRef.current.triggerMotionImpulse(1.25));
+    }
+  }, [impulseSeq]);
 
   // Rebuild Stockman Dress-Form & Live Multi-Panel XPBD Cloth Garment with strict GPU disposal
   useEffect(() => {

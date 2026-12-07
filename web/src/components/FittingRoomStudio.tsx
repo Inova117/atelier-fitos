@@ -1,8 +1,9 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   analyzeSkinColorimetry,
   type AnthropometricProfile,
   type GarmentSpec,
+  type PostureMode,
 } from '@atelier/core';
 import { AlertTriangle, Camera, CheckCircle2 } from 'lucide-react';
 import type { ProfileWithColorimetry } from '../lib/api';
@@ -34,6 +35,9 @@ interface Props {
   onSelectProfile: (id: string) => void;
   onProfileUpdated: (p: AnthropometricProfile) => void;
   onOpenByokModal: () => void;
+  tourPostureCmd?: { mode: PostureMode; seq: number } | null;
+  tourImpulseSeq?: number;
+  tourOpenPatternSeq?: number;
 }
 
 export function FittingRoomStudio({
@@ -48,6 +52,9 @@ export function FittingRoomStudio({
   onSelectProfile,
   onProfileUpdated,
   onOpenByokModal,
+  tourPostureCmd = null,
+  tourImpulseSeq = 0,
+  tourOpenPatternSeq = 0,
 }: Props) {
   const [showImporter, setShowImporter] = useState(false);
   const [showPatternModal, setShowPatternModal] = useState(() => {
@@ -64,6 +71,19 @@ export function FittingRoomStudio({
     byokClothsyKey,
     onProfileUpdated,
   });
+
+  useEffect(() => {
+    if (tourPostureCmd) {
+      studio.setStageMode('3d-webgl');
+      studio.setPostureMode(tourPostureCmd.mode);
+    }
+  }, [tourPostureCmd?.seq]);
+
+  useEffect(() => {
+    if (tourOpenPatternSeq > 0) {
+      setShowPatternModal(true);
+    }
+  }, [tourOpenPatternSeq]);
 
   const sim = studio.simResult?.simulation ?? null;
   const skinProfile = analyzeSkinColorimetry(activeProfile.skinHex || '#C6997B');
@@ -113,6 +133,7 @@ export function FittingRoomStudio({
                 profile={{ ...activeProfile, postureMode: studio.postureMode }}
                 garment={selectedGarment}
                 simulation={sim}
+                impulseSeq={tourImpulseSeq}
               />
             </Suspense>
           ) : studio.stageMode === 'split' ? (

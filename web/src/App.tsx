@@ -4,9 +4,11 @@ import {
   analyzeSkinColorimetry,
   type AnthropometricProfile,
   type GarmentSpec,
+  type PostureMode,
 } from '@atelier/core';
-import { Accessibility, KeyRound, Layers, Ruler, Store, X } from 'lucide-react';
+import { Accessibility, Compass, KeyRound, Layers, Ruler, Store, X } from 'lucide-react';
 import { api, type HealthResponse, type ProfileWithColorimetry } from './lib/api';
+import { AtelierGuidedTour } from './components/AtelierGuidedTour';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FittingRoomStudio } from './components/FittingRoomStudio';
 
@@ -41,6 +43,13 @@ export function App() {
 
   const [byokKey, setByokKey] = useState('');
   const [showByokModal, setShowByokModal] = useState(false);
+  const [showTour, setShowTour] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('tour') === '1';
+  });
+  const [tourPostureCmd, setTourPostureCmd] = useState<{ mode: PostureMode; seq: number } | null>(null);
+  const [tourImpulseSeq, setTourImpulseSeq] = useState(0);
+  const [tourOpenPatternSeq, setTourOpenPatternSeq] = useState(0);
 
   const loadBootstrap = async (overrideKey?: string) => {
     try {
@@ -154,7 +163,22 @@ export function App() {
           </div>
         </nav>
 
-        <div className="nav-right">
+        <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <button
+            type="button"
+            className="editorial-text-action"
+            onClick={() => setShowTour((v) => !v)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              color: showTour ? 'var(--ink-primary)' : undefined,
+              borderBottomColor: showTour ? 'var(--ink-primary)' : undefined,
+            }}
+          >
+            <Compass size={11} />
+            GUIDED TOUR
+          </button>
           <button
             type="button"
             className="status-pill"
@@ -214,6 +238,9 @@ export function App() {
                   onSelectProfile={setActiveProfileId}
                   onProfileUpdated={handleProfileUpdatedInMemory}
                   onOpenByokModal={() => setShowByokModal(true)}
+                  tourPostureCmd={tourPostureCmd}
+                  tourImpulseSeq={tourImpulseSeq}
+                  tourOpenPatternSeq={tourOpenPatternSeq}
                 />
               )}
 
@@ -248,6 +275,21 @@ export function App() {
           </ErrorBoundary>
         )}
       </main>
+
+      {showTour && selectedGarment && (
+        <AtelierGuidedTour
+          selectedSku={selectedGarment.sku}
+          onNavigateTab={setTab}
+          onSelectSku={(sku) => {
+            const found = catalog.find((g) => g.sku.toUpperCase() === sku.toUpperCase());
+            if (found) setSelectedGarment(found);
+          }}
+          onSetPosture={(mode) => setTourPostureCmd((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }))}
+          onTriggerImpulse={() => setTourImpulseSeq((s) => s + 1)}
+          onOpenPatternCad={() => setTourOpenPatternSeq((s) => s + 1)}
+          onClose={() => setShowTour(false)}
+        />
+      )}
 
       {showByokModal && (
         <div className="modal-backdrop" onClick={() => setShowByokModal(false)}>
