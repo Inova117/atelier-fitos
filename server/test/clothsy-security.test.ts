@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { executeVirtualTryOn, isClothsyConfigured } from '../src/clothsy.js';
+import { executeVirtualTryOn, getClothsyCredits, isClothsyConfigured } from '../src/clothsy.js';
 import { runAgenticStylistConsultation } from '../src/advisor.js';
 import {
   EDITORIAL_CATALOG,
@@ -75,11 +75,29 @@ describe('Clothsy AI API v1 Client & Security Contracts', () => {
     expect(res.clothsyJobId).toBe('job-991');
     expect(res.resultUrl).toBe('https://cdn.fabricvton.com/results/job-991.jpg');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    // Verify Bearer header was passed server-side
-    const [, firstInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect((firstInit.headers as Record<string, string>).Authorization).toBe(
-      'Bearer clothsy_live_mock_key_99999',
+    // Verify Bearer header, Idempotency-Key, and official clothsy-ai SDK payload wire schema
+    const [firstUrl, firstInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(String(firstUrl)).toContain('/tryons/sync');
+    const firstHeaders = firstInit.headers as Record<string, string>;
+    expect(firstHeaders.Authorization).toBe('Bearer clothsy_live_mock_key_99999');
+    expect(firstHeaders['Idempotency-Key']).toBeTruthy();
+    const sentBody = JSON.parse(String(firstInit.body)) as Record<string, unknown>;
+    expect(sentBody.personImageUrl).toBe('https://example.com/shopper.jpg');
+    expect(sentBody.garmentImageUrl).toBe('https://example.com/blazer.jpg');
+    expect(sentBody.consent).toBe(true);
+  });
+
+  it('fetches account credits via official clothsy-ai SDK account.credits()', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ credits: 42 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     );
+    vi.stubGlobal('fetch', fetchMock);
+    const credits = await getClothsyCredits('clothsy_live_mock_key_99999');
+    expect(credits).toBe(42);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/account');
   });
 
   it('uploads data URL portraits via POST /images before POST /tryons and enforces 4 MB ceiling', async () => {

@@ -11,7 +11,7 @@ import {
   type SizeCode,
 } from '../../../packages/core/src/index.js';
 import { runAgenticStylistConsultation, type LlmProvider } from '../advisor.js';
-import { executeVirtualTryOn } from '../clothsy.js';
+import { executeVirtualTryOn, getClothsyCredits } from '../clothsy.js';
 import type { AtelierDatabase } from '../db.js';
 import { advisorConsultSchema, fitSimulateSchema, tryOnRunSchema } from './schemas.js';
 
@@ -96,6 +96,7 @@ export function createTryOnAndFitRouter(database: AtelierDatabase): Hono {
       const vton = await executeVirtualTryOn({
         photoSource: parsed.data.photoSource,
         garmentUrl: garment.garmentImageUrl,
+        title: garment.name,
         consent: parsed.data.consent,
         apiKeyOverride: byokKey,
       });
@@ -141,6 +142,17 @@ export function createTryOnAndFitRouter(database: AtelierDatabase): Hono {
 
   router.get('/tryon/sessions', (c) => {
     return c.json({ sessions: database.listTryOnSessions(25) });
+  });
+
+  router.get('/tryon/clothsy/credits', async (c) => {
+    const byokKey = c.req.header('X-Clothsy-Api-Key');
+    try {
+      const credits = await getClothsyCredits(byokKey);
+      return c.json({ configured: credits !== null, credits });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to fetch Clothsy credits';
+      return c.json({ configured: true, credits: null, error: message }, 502);
+    }
   });
 
   router.post('/advisor/consult', async (c) => {
